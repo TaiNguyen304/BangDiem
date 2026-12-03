@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: quiz-scoreboard
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production

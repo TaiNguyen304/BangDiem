@@ -1,0 +1,1838 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Plus+Jakarta+Sans:wght@700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-canvas: #0b1120;
+      --bg-surface: #111827;
+      --bg-cell: #151e30;
+      --bg-cell-alt: #0f172a;
+      --bg-input: #090e1a;
+      --border-hairline: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-gold: #f59e0b;
+      --accent-sky: #38bdf8;
+      --pos-bg: rgba(16, 185, 129, 0.14);
+      --pos-border: rgba(16, 185, 129, 0.38);
+      --pos-text: #6ee7b7;
+      --neg-bg: rgba(239, 68, 68, 0.14);
+      --neg-border: rgba(239, 68, 68, 0.38);
+      --neg-text: #fca5a5;
+      --hover-bg: #2563eb;
+      --hover-border: #60a5fa;
+      --hover-text: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-weight: bold !important;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Bỏ mũi tên lên xuống trong mọi ô nhập số */
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    body {
+      height: 100dvh;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    /* 1 màu hover duy nhất cho tất cả các nút */
+    button:hover:not(:disabled),
+    .action-link:hover {
+      background-color: var(--hover-bg) !important;
+      border-color: var(--hover-border) !important;
+      color: var(--hover-text) !important;
+    }
+
+    /* Compact Topbar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-title {
+      font-size: 0.95rem;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+
+    .room-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .room-code-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--accent-gold);
+      letter-spacing: 0.04em;
+    }
+
+    .conn-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .conn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      flex-shrink: 0;
+    }
+
+    .conn-status.is-connected {
+      color: #6ee7b7;
+    }
+
+    .conn-status.is-connected .conn-dot {
+      background: #10b981;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .action-btn,
+    .action-link {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #1e293b;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.74rem;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .action-btn:focus-visible,
+    .action-link:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    .action-btn.is-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.38);
+      color: #fca5a5;
+    }
+
+    .action-btn.is-confirm {
+      background: #dc2626;
+      border-color: #ef4444;
+      color: #ffffff;
+    }
+
+    .action-link.is-primary {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fcd34d;
+    }
+
+    .reset-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Main Control Table */
+    .table-scroll {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      overflow: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+    }
+
+    .control-table {
+      width: 100%;
+      height: 100%;
+      min-width: 880px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .col-round {
+      width: 136px;
+    }
+
+    .col-player {
+      width: auto;
+    }
+
+    .summary-row th {
+      border-bottom: 2px solid var(--border-strong);
+      vertical-align: stretch;
+      padding: 0;
+    }
+
+    .corner-th {
+      background: var(--bg-cell);
+      border-right: 1px solid var(--border-strong);
+      padding: 6px 10px;
+      text-align: center;
+      vertical-align: middle !important;
+    }
+
+    .corner-kicker {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .corner-heading {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+    }
+
+    .player-th {
+      border-right: 1px solid var(--border-hairline);
+      background: var(--bg-cell-alt);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .player-th:last-child {
+      border-right: none;
+    }
+
+    .player-header-split {
+      display: grid;
+      grid-template-rows: auto auto;
+      height: 100%;
+      align-content: center;
+    }
+
+    .name-edit-box {
+      padding: 5px 8px;
+      background: var(--bg-cell);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .name-input {
+      width: 100%;
+      height: 28px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      text-align: center;
+      transition: border-color 0.12s ease;
+    }
+
+    .name-input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .total-box {
+      padding: 3px 8px;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .total-caption {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .total-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.12rem;
+      color: var(--accent-gold);
+    }
+
+    .round-row {
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .round-row:last-child {
+      border-bottom: none;
+    }
+
+    .round-row.is-spotlight {
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    .round-th {
+      padding: 6px 10px;
+      border-right: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.02);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .round-meta {
+      display: block;
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      margin-bottom: 1px;
+    }
+
+    .round-name {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      margin-bottom: 5px;
+      word-break: break-word;
+    }
+
+    .spotlight-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.68rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .round-row.is-spotlight .spotlight-btn {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent-sky);
+      color: #e0f2fe;
+    }
+
+    .control-cell {
+      padding: 5px 8px;
+      border-right: 1px solid var(--border-hairline);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .control-cell:last-child {
+      border-right: none;
+    }
+
+    .cell-score-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .cell-score-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .cell-score-input {
+      width: 68px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 1px 4px;
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.92rem;
+      color: var(--text-primary);
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .cell-score-input:hover {
+      border-color: var(--border-hairline);
+    }
+
+    .cell-score-input:focus {
+      outline: none;
+      background: var(--bg-input);
+      border-color: var(--accent-gold);
+    }
+
+    .cell-score-input.is-negative {
+      color: #fca5a5;
+    }
+
+    .btn-grid {
+      display: grid;
+      width: 100%;
+      gap: 4px;
+    }
+
+    .btn-grid-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .btn-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .btn-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .btn-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .btn-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      gap: 4px;
+    }
+
+    .score-btn {
+      appearance: none;
+      height: clamp(26px, 3.4vh, 33px);
+      padding: 0 2px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.78rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .score-btn:active {
+      transform: scale(0.96);
+    }
+
+    .score-btn:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    .score-btn.is-pos {
+      background: var(--pos-bg);
+      border: 1px solid var(--pos-border);
+      color: var(--pos-text);
+    }
+
+    .score-btn.is-neg {
+      background: var(--neg-bg);
+      border: 1px solid var(--neg-border);
+      color: var(--neg-text);
+    }
+
+    /* Room setup screen */
+    .room-gate {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .room-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .room-card h2 {
+      font-size: 1.2rem;
+    }
+
+    .room-card p {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .room-create-btn {
+      height: 42px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      font-family: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .room-join-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .room-join-input {
+      flex: 1;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      letter-spacing: 0.1em;
+      text-align: center;
+    }
+
+    .room-join-input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .room-join-btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #1e293b;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.875rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .room-error {
+      font-size: 0.8rem;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.78);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 660px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-card.is-wide {
+      max-width: 780px;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      color: var(--text-primary);
+    }
+
+    .modal-desc {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-cell);
+      border: 1px solid var(--border-hairline);
+      flex-wrap: wrap;
+    }
+
+    .modal-player-info {
+      min-width: 150px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .modal-player-name {
+      font-size: 0.875rem;
+      color: var(--text-primary);
+    }
+
+    .modal-player-total {
+      font-size: 0.78rem;
+      color: var(--accent-gold);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .modal-input {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+    }
+
+    .modal-input.is-text {
+      font-family: inherit;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .modal-input.is-num {
+      width: 110px;
+      text-align: center;
+    }
+
+    .modal-input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .modal-btn {
+      appearance: none;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: #1e293b;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .modal-btn.is-pos {
+      background: var(--pos-bg);
+      border-color: var(--pos-border);
+      color: var(--pos-text);
+    }
+
+    .modal-btn.is-neg {
+      background: var(--neg-bg);
+      border-color: var(--neg-border);
+      color: var(--neg-text);
+    }
+
+    .modal-btn.is-save {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    /* Button Config Modal Grid */
+    .round-cfg-block {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-cell);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .round-cfg-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .round-cfg-title {
+      font-size: 0.9rem;
+      color: var(--text-primary);
+    }
+
+    .round-cfg-counts {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .count-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .count-input {
+      width: 64px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    .count-input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .generated-inputs-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .generated-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .generated-label {
+      font-size: 0.74rem;
+      min-width: 70px;
+    }
+
+    .generated-label.is-pos {
+      color: var(--pos-text);
+    }
+
+    .generated-label.is-neg {
+      color: var(--neg-text);
+    }
+
+    .val-box {
+      width: 72px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+    }
+
+    .val-box:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="topbar-title">Bảng Điểm</h1>
+      <span id="roomMeta" class="room-meta is-hidden">
+        <span>Phòng:</span>
+        <span id="roomCodeBadge" class="room-code-text">------</span>
+      </span>
+      <span id="connStatus" class="conn-status is-hidden" role="status" aria-live="polite">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span id="connLabel">Đang kết nối...</span>
+      </span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="openManualBtn" class="action-btn is-hidden" type="button">
+        Set điểm thủ công
+      </button>
+
+      <button id="openRoundNamesBtn" class="action-btn is-hidden" type="button">
+        Set tên vòng thi
+      </button>
+
+      <button id="openRoundBtnsBtn" class="action-btn is-hidden" type="button">
+        Set các nút cộng trừ
+      </button>
+
+      <button id="createRoomBtn" class="action-btn" type="button">
+        Tạo phòng mới
+      </button>
+
+      <button id="copyViewerBtn" class="action-btn is-hidden" type="button">
+        Copy link Viewer
+      </button>
+
+      <button id="undoBtn" class="action-btn is-hidden" type="button" disabled>
+        Hoàn tác
+      </button>
+
+      <div id="resetGroup" class="reset-group is-hidden">
+        <button id="resetBtn" class="action-btn is-danger" type="button">
+          Đặt lại điểm
+        </button>
+        <button id="cancelResetBtn" class="action-btn" type="button" style="display: none;">
+          Hủy
+        </button>
+      </div>
+
+      <a id="openViewerLink" href="/Viewer.html" target="_blank" rel="noopener noreferrer" class="action-link is-primary is-hidden">
+        Mở Viewer
+      </a>
+    </div>
+  </header>
+
+  <section id="roomGate" class="room-gate">
+    <div class="room-card">
+      <h2>Chọn hoặc tạo phòng</h2>
+      <p>Mỗi phòng có mã 6 chữ số riêng. Mọi thao tác cộng/trừ điểm và đổi tên chỉ áp dụng trong phạm vi phòng đó.</p>
+      <button id="gateCreateBtn" class="room-create-btn" type="button">
+        Tạo phòng mới (mã 6 chữ số)
+      </button>
+      <div class="room-join-row">
+        <input
+          id="gateJoinInput"
+          class="room-join-input"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="Nhập mã 6 số"
+          aria-label="Nhập mã phòng 6 chữ số"
+        />
+        <button id="gateJoinBtn" class="room-join-btn" type="button">Vào phòng</button>
+      </div>
+      <div id="gateError" class="room-error" role="alert"></div>
+    </div>
+  </section>
+
+  <main id="boardMain" class="table-scroll is-hidden">
+    <table class="control-table" aria-label="Bảng điều khiển cộng trừ điểm 4 thí sinh">
+      <colgroup>
+        <col class="col-round" />
+        <col class="col-player" />
+        <col class="col-player" />
+        <col class="col-player" />
+        <col class="col-player" />
+      </colgroup>
+
+      <thead>
+        <tr class="summary-row">
+          <th scope="col" class="corner-th">
+            <span class="corner-kicker">4 thí sinh · 4 vòng</span>
+            <span class="corner-heading">Điều khiển</span>
+          </th>
+          <th scope="col" class="player-th" data-player-col="0"></th>
+          <th scope="col" class="player-th" data-player-col="1"></th>
+          <th scope="col" class="player-th" data-player-col="2"></th>
+          <th scope="col" class="player-th" data-player-col="3"></th>
+        </tr>
+      </thead>
+
+      <tbody id="controlRows"></tbody>
+    </table>
+  </main>
+
+  <!-- Popup 1: Set điểm thủ công -->
+  <div id="manualModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="manualModalTitle">
+    <div class="modal-card">
+      <h2 id="manualModalTitle" class="modal-title">Set điểm thủ công</h2>
+      <p class="modal-desc">Nhập điểm vào ô bên cạnh thí sinh rồi bấm Set (gán tổng), + (cộng vào tổng) hoặc - (trừ khỏi tổng), sau đó bấm Lưu.</p>
+      <div id="manualModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="manualCloseBtn" class="modal-btn" type="button">Đóng</button>
+        <button id="manualSaveBtn" class="modal-btn is-save" type="button">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup 2: Set tên vòng thi -->
+  <div id="roundNamesModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="roundNamesModalTitle">
+    <div class="modal-card">
+      <h2 id="roundNamesModalTitle" class="modal-title">Set tên vòng thi</h2>
+      <p class="modal-desc">Chỉnh sửa tên hiển thị của 4 vòng thi trên bảng điểm.</p>
+      <div id="roundNamesBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="roundNamesCloseBtn" class="modal-btn" type="button">Đóng</button>
+        <button id="roundNamesSaveBtn" class="modal-btn is-save" type="button">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup 3: Set các nút cộng trừ -->
+  <div id="roundBtnsModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="roundBtnsModalTitle">
+    <div class="modal-card is-wide">
+      <h2 id="roundBtnsModalTitle" class="modal-title">Set các nút cộng trừ</h2>
+      <p class="modal-desc">Nhập số lượng nút + và nút - cho từng vòng, sau đó nhập giá trị điểm cho mỗi nút được sinh ra.</p>
+      <div id="roundBtnsBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="roundBtnsCloseBtn" class="modal-btn" type="button">Đóng</button>
+        <button id="roundBtnsSaveBtn" class="modal-btn is-save" type="button">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // DisableDevTools protection
+    (function () {
+      document.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+      });
+      document.addEventListener('keydown', function (e) {
+        const key = (e.key || '').toUpperCase();
+        if (
+          e.key === 'F12' ||
+          ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) ||
+          ((e.ctrlKey || e.metaKey) && key === 'U')
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+      });
+    })();
+
+    (function () {
+      const DEFAULT_ROUNDS = [
+        { id: 'khoi_dong', name: 'Khởi động', plusButtons: [10, 20], minusButtons: [] },
+        { id: 'thu_thach', name: 'Thử thách', plusButtons: [10, 20, 30, 40, 50, 60], minusButtons: [] },
+        { id: 'dong_hanh', name: 'Đồng hành', plusButtons: [20, 30], minusButtons: [] },
+        {
+          id: 've_dich',
+          name: 'Về đích',
+          plusButtons: [10, 20, 30, 40, 60],
+          minusButtons: [-5, -10, -15, -20, -30],
+        },
+      ];
+
+      const roomMeta = document.getElementById('roomMeta');
+      const roomCodeBadge = document.getElementById('roomCodeBadge');
+      const connStatus = document.getElementById('connStatus');
+      const connLabel = document.getElementById('connLabel');
+      const openManualBtn = document.getElementById('openManualBtn');
+      const openRoundNamesBtn = document.getElementById('openRoundNamesBtn');
+      const openRoundBtnsBtn = document.getElementById('openRoundBtnsBtn');
+      const createRoomBtn = document.getElementById('createRoomBtn');
+      const copyViewerBtn = document.getElementById('copyViewerBtn');
+      const undoBtn = document.getElementById('undoBtn');
+      const resetGroup = document.getElementById('resetGroup');
+      const resetBtn = document.getElementById('resetBtn');
+      const cancelResetBtn = document.getElementById('cancelResetBtn');
+      const openViewerLink = document.getElementById('openViewerLink');
+      const roomGate = document.getElementById('roomGate');
+      const gateCreateBtn = document.getElementById('gateCreateBtn');
+      const gateJoinInput = document.getElementById('gateJoinInput');
+      const gateJoinBtn = document.getElementById('gateJoinBtn');
+      const gateError = document.getElementById('gateError');
+      const boardMain = document.getElementById('boardMain');
+      const controlRows = document.getElementById('controlRows');
+
+      // Modals
+      const manualModal = document.getElementById('manualModal');
+      const manualModalBody = document.getElementById('manualModalBody');
+      const manualCloseBtn = document.getElementById('manualCloseBtn');
+      const manualSaveBtn = document.getElementById('manualSaveBtn');
+
+      const roundNamesModal = document.getElementById('roundNamesModal');
+      const roundNamesBody = document.getElementById('roundNamesBody');
+      const roundNamesCloseBtn = document.getElementById('roundNamesCloseBtn');
+      const roundNamesSaveBtn = document.getElementById('roundNamesSaveBtn');
+
+      const roundBtnsModal = document.getElementById('roundBtnsModal');
+      const roundBtnsBody = document.getElementById('roundBtnsBody');
+      const roundBtnsCloseBtn = document.getElementById('roundBtnsCloseBtn');
+      const roundBtnsSaveBtn = document.getElementById('roundBtnsSaveBtn');
+
+      let currentRoomId = null;
+      let latestState = null;
+      let lastRoundSignature = '';
+      let ws = null;
+      let reconnectDelay = 1000;
+      let reconnectTimer = null;
+      let pingTimer = null;
+      let confirmingReset = false;
+      let resetConfirmTimer = null;
+      let copyTimer = null;
+
+      function isValidRoomId(id) {
+        return typeof id === 'string' && /^\d{6}$/.test(id);
+      }
+
+      function sendWS(payload) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(payload));
+        }
+      }
+
+      function getGridClass(count) {
+        if (count <= 1) return 'btn-grid-1';
+        if (count === 2) return 'btn-grid-2';
+        if (count === 3 || count === 6) return 'btn-grid-3';
+        if (count === 4) return 'btn-grid-4';
+        return 'btn-grid-5';
+      }
+
+      // Build static header cells for 4 players
+      for (let i = 0; i < 4; i++) {
+        const th = document.querySelector(`.player-th[data-player-col="${i}"]`);
+        th.innerHTML = `
+          <div class="player-header-split">
+            <div class="name-edit-box">
+              <input
+                id="input-name-${i}"
+                class="name-input"
+                type="text"
+                maxlength="40"
+                value="Thí sinh ${i + 1}"
+                aria-label="Tên thí sinh ${i + 1}"
+                autocomplete="off"
+              />
+            </div>
+            <div class="total-box">
+              <span class="total-caption">Tổng:</span>
+              <span class="total-value" id="ctrl-total-${i}">0</span>
+            </div>
+          </div>
+        `;
+
+        const input = th.querySelector(`#input-name-${i}`);
+        let nameTimer = null;
+
+        const commitName = () => {
+          sendWS({
+            type: 'contestant:rename',
+            playerIndex: i,
+            name: input.value,
+          });
+        };
+
+        input.addEventListener('input', () => {
+          if (nameTimer) clearTimeout(nameTimer);
+          nameTimer = setTimeout(commitName, 250);
+        });
+
+        input.addEventListener('blur', () => {
+          if (nameTimer) clearTimeout(nameTimer);
+          commitName();
+        });
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            if (nameTimer) clearTimeout(nameTimer);
+            commitName();
+            input.blur();
+          }
+        });
+      }
+
+      function buildControlTable(rounds) {
+        controlRows.innerHTML = '';
+        rounds.forEach((round, rIdx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'round-row';
+          tr.dataset.round = round.id;
+
+          const th = document.createElement('th');
+          th.scope = 'row';
+          th.className = 'round-th';
+
+          const metaSpan = document.createElement('span');
+          metaSpan.className = 'round-meta';
+          metaSpan.textContent = `Vòng ${rIdx + 1}`;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'round-name';
+          nameSpan.id = `round-name-${round.id}`;
+          nameSpan.textContent = round.name;
+
+          const spotBtn = document.createElement('button');
+          spotBtn.type = 'button';
+          spotBtn.className = 'spotlight-btn';
+          spotBtn.dataset.spotlight = round.id;
+          spotBtn.textContent = 'Chiếu nổi bật';
+          spotBtn.addEventListener('click', () => {
+            sendWS({ type: 'round:spotlight', roundId: round.id });
+          });
+
+          th.appendChild(metaSpan);
+          th.appendChild(nameSpan);
+          th.appendChild(spotBtn);
+          tr.appendChild(th);
+
+          for (let i = 0; i < 4; i++) {
+            const td = document.createElement('td');
+            td.className = 'control-cell';
+
+            const scoreBar = document.createElement('div');
+            scoreBar.className = 'cell-score-bar';
+            scoreBar.innerHTML = `
+              <span class="cell-score-label">Điểm</span>
+              <input
+                type="number"
+                step="1"
+                class="cell-score-input"
+                id="ctrl-score-${round.id}-${i}"
+                value="0"
+                aria-label="Điểm ${round.name} - Thí sinh ${i + 1}"
+              />
+            `;
+
+            const scoreInput = scoreBar.querySelector('input');
+            scoreInput.addEventListener('change', () => {
+              const parsed = Number.parseInt(scoreInput.value, 10);
+              const nextVal = Number.isFinite(parsed) ? parsed : 0;
+              scoreInput.value = String(nextVal);
+              sendWS({
+                type: 'score:set',
+                roundId: round.id,
+                playerIndex: i,
+                value: nextVal,
+              });
+            });
+            scoreInput.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                scoreInput.blur();
+              }
+            });
+
+            td.appendChild(scoreBar);
+
+            const btnStack = document.createElement('div');
+            btnStack.className = 'btn-stack';
+
+            const groups = [];
+            if (Array.isArray(round.plusButtons) && round.plusButtons.length > 0) {
+              groups.push(round.plusButtons);
+            }
+            if (Array.isArray(round.minusButtons) && round.minusButtons.length > 0) {
+              groups.push(round.minusButtons);
+            }
+
+            for (const group of groups) {
+              const grid = document.createElement('div');
+              grid.className = `btn-grid ${getGridClass(group.length)}`;
+
+              for (const delta of group) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isPos = delta > 0;
+                btn.className = `score-btn ${isPos ? 'is-pos' : 'is-neg'}`;
+                btn.textContent = isPos ? `+${delta}` : `${delta}`;
+                btn.setAttribute(
+                  'aria-label',
+                  `${isPos ? 'Cộng' : 'Trừ'} ${Math.abs(delta)} điểm ${round.name} cho thí sinh ${i + 1}`
+                );
+                btn.addEventListener('click', () => {
+                  sendWS({
+                    type: 'score:add',
+                    roundId: round.id,
+                    playerIndex: i,
+                    delta,
+                  });
+                });
+                grid.appendChild(btn);
+              }
+
+              btnStack.appendChild(grid);
+            }
+
+            td.appendChild(btnStack);
+            tr.appendChild(td);
+          }
+
+          controlRows.appendChild(tr);
+        });
+      }
+
+      // Initialize default table skeleton
+      buildControlTable(DEFAULT_ROUNDS);
+
+      // ================= POPUP 1: Set điểm thủ công =================
+      let manualDraftTotals = [0, 0, 0, 0];
+
+      openManualBtn.addEventListener('click', () => {
+        if (!latestState) return;
+        const currentTotals = latestState.totals || [0, 0, 0, 0];
+        manualDraftTotals = [...currentTotals];
+        manualModalBody.innerHTML = '';
+
+        for (let i = 0; i < 4; i++) {
+          const row = document.createElement('div');
+          row.className = 'modal-row';
+
+          const info = document.createElement('div');
+          info.className = 'modal-player-info';
+
+          const pName = document.createElement('span');
+          pName.className = 'modal-player-name';
+          pName.textContent = latestState.contestants?.[i]?.name || `Thí sinh ${i + 1}`;
+
+          const pTotal = document.createElement('span');
+          pTotal.className = 'modal-player-total';
+          pTotal.id = `manual-preview-total-${i}`;
+          pTotal.textContent = `Tổng hiện tại: ${manualDraftTotals[i]}`;
+
+          info.appendChild(pName);
+          info.appendChild(pTotal);
+
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.step = '1';
+          input.className = 'modal-input is-num';
+          input.placeholder = 'Nhập điểm';
+          input.setAttribute('aria-label', `Điểm thủ công cho ${pName.textContent}`);
+
+          const updatePreview = (nextVal) => {
+            manualDraftTotals[i] = nextVal;
+            pTotal.textContent = `Tổng sẽ lưu: ${nextVal}`;
+          };
+
+          const setBtn = document.createElement('button');
+          setBtn.type = 'button';
+          setBtn.className = 'modal-btn';
+          setBtn.textContent = 'Set';
+          setBtn.addEventListener('click', () => {
+            const val = Number.parseInt(input.value, 10);
+            if (!Number.isFinite(val)) return;
+            updatePreview(val);
+          });
+
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'modal-btn is-pos';
+          addBtn.textContent = '+';
+          addBtn.addEventListener('click', () => {
+            const val = Number.parseInt(input.value, 10);
+            if (!Number.isFinite(val)) return;
+            updatePreview(manualDraftTotals[i] + val);
+          });
+
+          const subBtn = document.createElement('button');
+          subBtn.type = 'button';
+          subBtn.className = 'modal-btn is-neg';
+          subBtn.textContent = '-';
+          subBtn.addEventListener('click', () => {
+            const val = Number.parseInt(input.value, 10);
+            if (!Number.isFinite(val)) return;
+            updatePreview(manualDraftTotals[i] - val);
+          });
+
+          row.appendChild(info);
+          row.appendChild(input);
+          row.appendChild(setBtn);
+          row.appendChild(addBtn);
+          row.appendChild(subBtn);
+          manualModalBody.appendChild(row);
+        }
+
+        manualModal.classList.remove('is-hidden');
+      });
+
+      manualCloseBtn.addEventListener('click', () => {
+        manualModal.classList.add('is-hidden');
+      });
+
+      manualSaveBtn.addEventListener('click', () => {
+        sendWS({
+          type: 'totals:setManual',
+          totals: manualDraftTotals,
+        });
+        manualModal.classList.add('is-hidden');
+      });
+
+      // ================= POPUP 2: Set tên vòng thi =================
+      openRoundNamesBtn.addEventListener('click', () => {
+        const rounds = latestState?.rounds || DEFAULT_ROUNDS;
+        roundNamesBody.innerHTML = '';
+
+        rounds.forEach((round, idx) => {
+          const row = document.createElement('div');
+          row.className = 'modal-row';
+
+          const label = document.createElement('label');
+          label.className = 'modal-player-name';
+          label.setAttribute('for', `round-name-input-${idx}`);
+          label.textContent = `Vòng ${idx + 1}`;
+          label.style.minWidth = '72px';
+
+          const input = document.createElement('input');
+          input.id = `round-name-input-${idx}`;
+          input.type = 'text';
+          input.maxLength = 40;
+          input.className = 'modal-input is-text';
+          input.value = round.name;
+
+          row.appendChild(label);
+          row.appendChild(input);
+          roundNamesBody.appendChild(row);
+        });
+
+        roundNamesModal.classList.remove('is-hidden');
+      });
+
+      roundNamesCloseBtn.addEventListener('click', () => {
+        roundNamesModal.classList.add('is-hidden');
+      });
+
+      roundNamesSaveBtn.addEventListener('click', () => {
+        const names = [0, 1, 2, 3].map((idx) => {
+          const el = document.getElementById(`round-name-input-${idx}`);
+          return el ? el.value : '';
+        });
+        sendWS({ type: 'rounds:rename', names });
+        roundNamesModal.classList.add('is-hidden');
+      });
+
+      // ================= POPUP 3: Set các nút cộng trừ =================
+      let draftButtonConfigs = [];
+
+      function renderRoundButtonEditors(idx, wrapEl) {
+        const cfg = draftButtonConfigs[idx];
+        wrapEl.innerHTML = '';
+
+        if (cfg.plusValues.length > 0) {
+          const plusGroup = document.createElement('div');
+          plusGroup.className = 'generated-group';
+          const lbl = document.createElement('span');
+          lbl.className = 'generated-label is-pos';
+          lbl.textContent = 'Các nút +:';
+          plusGroup.appendChild(lbl);
+
+          cfg.plusValues.forEach((val, bIdx) => {
+            const box = document.createElement('input');
+            box.type = 'number';
+            box.min = '1';
+            box.step = '1';
+            box.className = 'val-box';
+            box.value = val !== null ? String(val) : '';
+            box.placeholder = '+10';
+            box.setAttribute('aria-label', `Giá trị nút cộng ${bIdx + 1} vòng ${idx + 1}`);
+            box.addEventListener('input', () => {
+              const parsed = Number.parseInt(box.value, 10);
+              cfg.plusValues[bIdx] = Number.isFinite(parsed) && parsed !== 0 ? Math.abs(parsed) : null;
+            });
+            plusGroup.appendChild(box);
+          });
+          wrapEl.appendChild(plusGroup);
+        }
+
+        if (cfg.minusValues.length > 0) {
+          const minusGroup = document.createElement('div');
+          minusGroup.className = 'generated-group';
+          const lbl = document.createElement('span');
+          lbl.className = 'generated-label is-neg';
+          lbl.textContent = 'Các nút -:';
+          minusGroup.appendChild(lbl);
+
+          cfg.minusValues.forEach((val, bIdx) => {
+            const box = document.createElement('input');
+            box.type = 'number';
+            box.step = '1';
+            box.className = 'val-box';
+            box.value = val !== null ? String(-Math.abs(val)) : '';
+            box.placeholder = '-5';
+            box.setAttribute('aria-label', `Giá trị nút trừ ${bIdx + 1} vòng ${idx + 1}`);
+            box.addEventListener('input', () => {
+              const parsed = Number.parseInt(box.value, 10);
+              cfg.minusValues[bIdx] = Number.isFinite(parsed) && parsed !== 0 ? -Math.abs(parsed) : null;
+            });
+            minusGroup.appendChild(box);
+          });
+          wrapEl.appendChild(minusGroup);
+        }
+      }
+
+      openRoundBtnsBtn.addEventListener('click', () => {
+        const rounds = latestState?.rounds || DEFAULT_ROUNDS;
+        draftButtonConfigs = rounds.map((r) => ({
+          plusValues: [...(r.plusButtons || [])],
+          minusValues: [...(r.minusButtons || [])],
+        }));
+
+        roundBtnsBody.innerHTML = '';
+
+        rounds.forEach((round, idx) => {
+          const block = document.createElement('div');
+          block.className = 'round-cfg-block';
+
+          const header = document.createElement('div');
+          header.className = 'round-cfg-header';
+
+          const title = document.createElement('span');
+          title.className = 'round-cfg-title';
+          title.textContent = `Vòng ${idx + 1}: ${round.name}`;
+
+          const counts = document.createElement('div');
+          counts.className = 'round-cfg-counts';
+
+          const plusField = document.createElement('label');
+          plusField.className = 'count-field';
+          plusField.textContent = 'Số nút +:';
+          const plusCountInput = document.createElement('input');
+          plusCountInput.type = 'number';
+          plusCountInput.min = '0';
+          plusCountInput.max = '12';
+          plusCountInput.className = 'count-input';
+          plusCountInput.value = String(draftButtonConfigs[idx].plusValues.length);
+          plusField.appendChild(plusCountInput);
+
+          const minusField = document.createElement('label');
+          minusField.className = 'count-field';
+          minusField.textContent = 'Số nút -:';
+          const minusCountInput = document.createElement('input');
+          minusCountInput.type = 'number';
+          minusCountInput.min = '0';
+          minusCountInput.max = '12';
+          minusCountInput.className = 'count-input';
+          minusCountInput.value = String(draftButtonConfigs[idx].minusValues.length);
+          minusField.appendChild(minusCountInput);
+
+          counts.appendChild(plusField);
+          counts.appendChild(minusField);
+          header.appendChild(title);
+          header.appendChild(counts);
+
+          const wrapEl = document.createElement('div');
+          wrapEl.className = 'generated-inputs-wrap';
+
+          const resizeList = (arr, targetLen, defaultVal) => {
+            const clamped = Math.max(0, Math.min(12, targetLen));
+            const next = arr.slice(0, clamped);
+            while (next.length < clamped) {
+              next.push(defaultVal);
+            }
+            return next;
+          };
+
+          plusCountInput.addEventListener('input', () => {
+            const count = Number.parseInt(plusCountInput.value, 10);
+            const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(12, count)) : 0;
+            draftButtonConfigs[idx].plusValues = resizeList(
+              draftButtonConfigs[idx].plusValues,
+              safeCount,
+              10
+            );
+            renderRoundButtonEditors(idx, wrapEl);
+          });
+
+          minusCountInput.addEventListener('input', () => {
+            const count = Number.parseInt(minusCountInput.value, 10);
+            const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(12, count)) : 0;
+            draftButtonConfigs[idx].minusValues = resizeList(
+              draftButtonConfigs[idx].minusValues,
+              safeCount,
+              -5
+            );
+            renderRoundButtonEditors(idx, wrapEl);
+          });
+
+          renderRoundButtonEditors(idx, wrapEl);
+
+          block.appendChild(header);
+          block.appendChild(wrapEl);
+          roundBtnsBody.appendChild(block);
+        });
+
+        roundBtnsModal.classList.remove('is-hidden');
+      });
+
+      roundBtnsCloseBtn.addEventListener('click', () => {
+        roundBtnsModal.classList.add('is-hidden');
+      });
+
+      roundBtnsSaveBtn.addEventListener('click', () => {
+        const configs = draftButtonConfigs.map((cfg) => ({
+          plusButtons: cfg.plusValues
+            .filter((v) => typeof v === 'number' && Number.isFinite(v) && v !== 0)
+            .map((v) => Math.abs(Math.trunc(v))),
+          minusButtons: cfg.minusValues
+            .filter((v) => typeof v === 'number' && Number.isFinite(v) && v !== 0)
+            .map((v) => -Math.abs(Math.trunc(v))),
+        }));
+        sendWS({ type: 'rounds:setButtons', configs });
+        roundBtnsModal.classList.add('is-hidden');
+      });
+
+      // Undo & two-step Reset handlers
+      undoBtn.addEventListener('click', () => {
+        sendWS({ type: 'history:undo' });
+      });
+
+      function cancelResetConfirmation() {
+        confirmingReset = false;
+        if (resetConfirmTimer) {
+          clearTimeout(resetConfirmTimer);
+          resetConfirmTimer = null;
+        }
+        resetBtn.textContent = 'Đặt lại điểm';
+        resetBtn.classList.remove('is-confirm');
+        resetBtn.classList.add('is-danger');
+        cancelResetBtn.style.display = 'none';
+      }
+
+      resetBtn.addEventListener('click', () => {
+        if (!confirmingReset) {
+          confirmingReset = true;
+          resetBtn.textContent = 'Xác nhận đặt lại?';
+          resetBtn.classList.remove('is-danger');
+          resetBtn.classList.add('is-confirm');
+          cancelResetBtn.style.display = 'inline-flex';
+          resetConfirmTimer = setTimeout(cancelResetConfirmation, 6000);
+        } else {
+          sendWS({ type: 'state:reset', keepNames: true });
+          cancelResetConfirmation();
+        }
+      });
+
+      cancelResetBtn.addEventListener('click', cancelResetConfirmation);
+
+      function getViewerPath(roomId) {
+        const prefix = window.location.pathname.startsWith('/pages/') ? '/pages' : '';
+        return `${prefix}/Viewer.html?roomid=${roomId}`;
+      }
+
+      copyViewerBtn.addEventListener('click', () => {
+        if (!currentRoomId) return;
+        const viewerUrl = `${window.location.origin}${getViewerPath(currentRoomId)}`;
+        navigator.clipboard?.writeText(viewerUrl).then(() => {
+          copyViewerBtn.textContent = 'Đã chép link!';
+          if (copyTimer) clearTimeout(copyTimer);
+          copyTimer = setTimeout(() => {
+            copyViewerBtn.textContent = 'Copy link Viewer';
+          }, 1800);
+        }).catch(() => {});
+      });
+
+      function renderState(payload) {
+        if (!payload || !payload.state) return;
+        if (payload.roomId && payload.roomId !== currentRoomId) return;
+
+        latestState = payload.state;
+        const { contestants, rounds, scores, totals, activeRound, canUndo } = payload.state;
+        const activeRounds = Array.isArray(rounds) && rounds.length === 4 ? rounds : DEFAULT_ROUNDS;
+
+        const roundSig = JSON.stringify(
+          activeRounds.map((r) => ({
+            id: r.id,
+            plusButtons: r.plusButtons,
+            minusButtons: r.minusButtons,
+          }))
+        );
+        if (roundSig !== lastRoundSignature) {
+          buildControlTable(activeRounds);
+          lastRoundSignature = roundSig;
+        }
+
+        undoBtn.disabled = !canUndo;
+
+        const computedTotals = [0, 1, 2, 3].map((idx) =>
+          activeRounds.reduce((sum, r) => sum + (Number(scores?.[r.id]?.[idx]) || 0), 0) +
+          (Number(payload.state.manualOffsets?.[idx]) || 0)
+        );
+        const finalTotals = Array.isArray(totals) && totals.length === 4 ? totals : computedTotals;
+
+        for (let i = 0; i < 4; i++) {
+          const nameInput = document.getElementById(`input-name-${i}`);
+          const totalEl = document.getElementById(`ctrl-total-${i}`);
+
+          if (nameInput && document.activeElement !== nameInput && contestants?.[i]) {
+            nameInput.value = contestants[i].name || `Thí sinh ${i + 1}`;
+          }
+          if (totalEl) {
+            totalEl.textContent = String(finalTotals[i]);
+          }
+        }
+
+        for (const round of activeRounds) {
+          const rowEl = document.querySelector(`.round-row[data-round="${round.id}"]`);
+          const nameEl = document.getElementById(`round-name-${round.id}`);
+          const spotBtn = rowEl?.querySelector('.spotlight-btn');
+          const isActive = activeRound === round.id;
+
+          if (nameEl) {
+            nameEl.textContent = round.name;
+          }
+          if (rowEl) {
+            rowEl.classList.toggle('is-spotlight', isActive);
+          }
+          if (spotBtn) {
+            spotBtn.textContent = isActive ? 'Đang chiếu' : 'Chiếu nổi bật';
+          }
+
+          for (let i = 0; i < 4; i++) {
+            const scoreInput = document.getElementById(`ctrl-score-${round.id}-${i}`);
+            const val = Number(scores?.[round.id]?.[i]) || 0;
+            if (scoreInput) {
+              if (document.activeElement !== scoreInput) {
+                scoreInput.value = String(val);
+              }
+              scoreInput.classList.toggle('is-negative', val < 0);
+            }
+          }
+        }
+      }
+
+      function closeSocket() {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (ws) {
+          ws.onclose = null;
+          ws.close();
+          ws = null;
+        }
+      }
+
+      function enterRoom(roomId) {
+        if (!isValidRoomId(roomId)) return;
+        currentRoomId = roomId;
+
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('roomid', roomId);
+        window.history.replaceState(null, '', nextUrl.toString());
+
+        roomCodeBadge.textContent = roomId;
+        openViewerLink.href = getViewerPath(roomId);
+
+        roomGate.classList.add('is-hidden');
+        boardMain.classList.remove('is-hidden');
+        roomMeta.classList.remove('is-hidden');
+        connStatus.classList.remove('is-hidden');
+        openManualBtn.classList.remove('is-hidden');
+        openRoundNamesBtn.classList.remove('is-hidden');
+        openRoundBtnsBtn.classList.remove('is-hidden');
+        copyViewerBtn.classList.remove('is-hidden');
+        undoBtn.classList.remove('is-hidden');
+        resetGroup.classList.remove('is-hidden');
+        openViewerLink.classList.remove('is-hidden');
+
+        cancelResetConfirmation();
+
+        fetch(`/api/state?roomid=${encodeURIComponent(roomId)}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data) renderState(data);
+          })
+          .catch(() => {});
+
+        connectWebSocket(roomId);
+      }
+
+      function connectWebSocket(roomId) {
+        closeSocket();
+        connStatus.classList.remove('is-connected');
+        connLabel.textContent = 'Đang kết nối...';
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/?roomid=${encodeURIComponent(roomId)}`;
+        const socket = new WebSocket(wsUrl);
+        ws = socket;
+
+        socket.addEventListener('open', () => {
+          if (ws !== socket) return;
+          reconnectDelay = 1000;
+          connStatus.classList.add('is-connected');
+          connLabel.textContent = 'Đã kết nối';
+          pingTimer = setInterval(() => {
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ type: 'ping' }));
+            }
+          }, 20000);
+        });
+
+        socket.addEventListener('message', (evt) => {
+          if (ws !== socket) return;
+          try {
+            const payload = JSON.parse(evt.data);
+            if (payload.type === 'state:sync') {
+              renderState(payload);
+            }
+          } catch {
+            // Ignore malformed JSON
+          }
+        });
+
+        socket.onclose = () => {
+          if (ws !== socket) return;
+          if (pingTimer) {
+            clearInterval(pingTimer);
+            pingTimer = null;
+          }
+          connStatus.classList.remove('is-connected');
+          connLabel.textContent = 'Đang kết nối lại...';
+          reconnectTimer = setTimeout(() => {
+            if (currentRoomId === roomId) {
+              connectWebSocket(roomId);
+            }
+          }, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 1.5, 5000);
+        };
+
+        socket.addEventListener('error', () => {
+          socket.close();
+        });
+      }
+
+      async function createNewRoom() {
+        createRoomBtn.disabled = true;
+        gateCreateBtn.disabled = true;
+        gateError.textContent = '';
+        try {
+          const res = await fetch('/api/rooms', { method: 'POST' });
+          const data = await res.json();
+          if (res.ok && isValidRoomId(data.roomId)) {
+            enterRoom(data.roomId);
+          } else {
+            gateError.textContent = 'Không thể tạo phòng mới. Vui lòng thử lại.';
+          }
+        } catch {
+          gateError.textContent = 'Lỗi kết nối máy chủ khi tạo phòng.';
+        } finally {
+          createRoomBtn.disabled = false;
+          gateCreateBtn.disabled = false;
+        }
+      }
+
+      createRoomBtn.addEventListener('click', createNewRoom);
+      gateCreateBtn.addEventListener('click', createNewRoom);
+
+      function handleGateJoin() {
+        const val = gateJoinInput.value.trim();
+        if (!isValidRoomId(val)) {
+          gateError.textContent = 'Mã phòng phải gồm đúng 6 chữ số (ví dụ: 482910).';
+          return;
+        }
+        gateError.textContent = '';
+        enterRoom(val);
+      }
+
+      gateJoinBtn.addEventListener('click', handleGateJoin);
+      gateJoinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleGateJoin();
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const initialRoomId = (params.get('roomid') || '').trim();
+      if (isValidRoomId(initialRoomId)) {
+        enterRoom(initialRoomId);
+      }
+    })();
+  </script>
+</body>
+</html>

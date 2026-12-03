@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Viewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Plus+Jakarta+Sans:wght@700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-canvas: #0b1120;
+      --bg-surface: #111827;
+      --bg-elevated: #192234;
+      --bg-sub-top: #151e30;
+      --bg-sub-bottom: #0e1626;
+      --border-hairline: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-gold: #f59e0b;
+      --accent-emerald: #10b981;
+      --accent-emerald-soft: rgba(16, 185, 129, 0.18);
+      --accent-crimson: #ef4444;
+      --accent-crimson-soft: rgba(239, 68, 68, 0.18);
+      --accent-sky: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-weight: bold !important;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 2vw, 28px);
+      gap: 14px;
+      background-image: radial-gradient(
+        ellipse 80% 50% at 50% 0%,
+        rgba(30, 58, 138, 0.22) 0%,
+        transparent 70%
+      );
+    }
+
+    /* Subtle top bar */
+    .stage-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 36px;
+      flex-shrink: 0;
+    }
+
+    .stage-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stage-title {
+      font-size: clamp(1.125rem, 1.8vw, 1.5rem);
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .stage-subtitle {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .stage-room-code {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent-gold);
+    }
+
+    .stage-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .disconnect-notice {
+      display: none;
+      font-size: 0.8125rem;
+      color: #fca5a5;
+    }
+
+    .disconnect-notice.is-visible {
+      display: inline-block;
+    }
+
+    .fullscreen-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .fullscreen-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-strong);
+    }
+
+    .fullscreen-btn:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    /* Room prompt when ?roomid is missing */
+    .room-gate {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .room-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .room-card h2 {
+      font-size: 1.2rem;
+    }
+
+    .room-card p {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .room-join-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .room-join-input {
+      flex: 1;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #090e1a;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      letter-spacing: 0.12em;
+      text-align: center;
+    }
+
+    .room-join-input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .room-join-btn {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      font-family: inherit;
+      font-size: 0.875rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .room-join-btn:hover {
+      background: rgba(245, 158, 11, 0.28);
+    }
+
+    .room-error {
+      font-size: 0.8rem;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    /* Main 5-row x 4-player-column scoreboard board */
+    .board-wrapper {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .scoreboard-table {
+      width: 100%;
+      height: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .col-round {
+      width: clamp(140px, 16vw, 230px);
+    }
+
+    .col-player {
+      width: auto;
+    }
+
+    /* Row 0: 1 hàng gồm 4 ô, mỗi ô có 2 ô con */
+    .row-summary th,
+    .row-summary td {
+      border-bottom: 2px solid var(--border-strong);
+      vertical-align: stretch;
+      padding: 0;
+    }
+
+    .corner-cell {
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border-strong);
+      padding: 18px 20px;
+      text-align: center;
+      vertical-align: middle !important;
+    }
+
+    .corner-label {
+      display: block;
+      font-size: clamp(0.75rem, 1vw, 0.875rem);
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .corner-main {
+      display: block;
+      font-size: clamp(1rem, 1.5vw, 1.375rem);
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .player-summary-cell {
+      border-right: 1px solid var(--border-hairline);
+      position: relative;
+      transition: background-color 0.2s ease;
+    }
+
+    .player-summary-cell:last-child {
+      border-right: none;
+    }
+
+    .player-summary-cell.is-leader {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(245, 158, 11, 0.02) 100%);
+    }
+
+    .player-split {
+      display: grid;
+      grid-template-rows: 1fr 1.25fr;
+      height: 100%;
+      min-height: clamp(130px, 19vh, 190px);
+    }
+
+    .subcell-name {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 14px 16px;
+      background: var(--bg-sub-top);
+      border-bottom: 1px solid var(--border-hairline);
+      text-align: center;
+    }
+
+    .player-summary-cell.is-leader .subcell-name {
+      background: rgba(245, 158, 11, 0.11);
+    }
+
+    .leader-tag {
+      font-size: 0.75rem;
+      color: var(--accent-gold);
+      min-height: 18px;
+      line-height: 18px;
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .player-summary-cell.is-leader .leader-tag {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .contestant-name {
+      font-size: clamp(1.125rem, 2vw, 1.75rem);
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      word-break: break-word;
+      text-wrap: balance;
+    }
+
+    .subcell-total {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      background: var(--bg-sub-bottom);
+      position: relative;
+    }
+
+    .player-summary-cell.is-leader .subcell-total {
+      background: rgba(245, 158, 11, 0.06);
+    }
+
+    .total-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .total-score {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(2.25rem, 4.4vw, 4rem);
+      line-height: 1.05;
+      color: var(--text-primary);
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease;
+    }
+
+    .player-summary-cell.is-leader .total-score {
+      color: var(--accent-gold);
+    }
+
+    .total-score.is-bumping {
+      transform: scale(1.08);
+    }
+
+    .row-round {
+      border-bottom: 1px solid var(--border-hairline);
+      transition: background-color 0.18s ease;
+    }
+
+    .row-round:last-child {
+      border-bottom: none;
+    }
+
+    .row-round.is-spotlight {
+      background: rgba(56, 189, 248, 0.07);
+    }
+
+    .round-name-cell {
+      padding: 16px 20px;
+      background: rgba(255, 255, 255, 0.02);
+      border-right: 1px solid var(--border-strong);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .row-round.is-spotlight .round-name-cell {
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .round-index {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .row-round.is-spotlight .round-index {
+      color: var(--accent-sky);
+    }
+
+    .round-title {
+      display: block;
+      font-size: clamp(1rem, 1.6vw, 1.4rem);
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      word-break: break-word;
+    }
+
+    .round-score-cell {
+      position: relative;
+      text-align: center;
+      vertical-align: middle;
+      border-right: 1px solid var(--border-hairline);
+      padding: 14px 12px;
+      transition: background-color 0.2s ease;
+    }
+
+    .round-score-cell:last-child {
+      border-right: none;
+    }
+
+    .round-score-cell.flash-positive {
+      background-color: var(--accent-emerald-soft);
+    }
+
+    .round-score-cell.flash-negative {
+      background-color: var(--accent-crimson-soft);
+    }
+
+    .round-score-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.5rem, 2.8vw, 2.5rem);
+      color: var(--text-primary);
+      display: inline-block;
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .round-score-value.is-negative {
+      color: #fca5a5;
+    }
+
+    .round-score-cell.flash-positive .round-score-value,
+    .round-score-cell.flash-negative .round-score-value {
+      transform: scale(1.1);
+    }
+
+    .delta-float {
+      position: absolute;
+      top: 10px;
+      right: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.875rem, 1.2vw, 1.125rem);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+
+    .delta-float.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .delta-float.is-pos {
+      color: var(--accent-emerald);
+    }
+
+    .delta-float.is-neg {
+      color: var(--accent-crimson);
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 12px;
+      }
+      .col-round {
+        width: 112px;
+      }
+      .corner-cell,
+      .round-name-cell {
+        padding: 10px 10px;
+      }
+      .subcell-name,
+      .subcell-total {
+        padding: 10px 8px;
+      }
+      .stage-subtitle {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="stage-header">
+    <div class="stage-title-group">
+      <h1 class="stage-title">Bảng Điểm</h1>
+      <span id="stageRoomSubtitle" class="stage-subtitle is-hidden">
+        Phòng: <span id="stageRoomCode" class="stage-room-code">------</span>
+      </span>
+    </div>
+    <div class="stage-actions">
+      <span id="disconnectNotice" class="disconnect-notice" role="status" aria-live="polite">
+        Đang kết nối lại máy chủ...
+      </span>
+      <button id="fullscreenBtn" class="fullscreen-btn" type="button">
+        Toàn màn hình
+      </button>
+    </div>
+  </header>
+
+  <section id="roomGate" class="room-gate">
+    <div class="room-card">
+      <h2>Nhập mã phòng để xem bảng điểm</h2>
+      <p>Nhập mã phòng gồm 6 chữ số do người điều khiển cung cấp hoặc mở link có tham số <code>?roomid=Mãphòng</code>.</p>
+      <div class="room-join-row">
+        <input
+          id="gateJoinInput"
+          class="room-join-input"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="Nhập mã 6 số"
+          aria-label="Nhập mã phòng 6 chữ số"
+        />
+        <button id="gateJoinBtn" class="room-join-btn" type="button">Xem bảng điểm</button>
+      </div>
+      <div id="gateError" class="room-error" role="alert"></div>
+    </div>
+  </section>
+
+  <main id="boardWrapper" class="board-wrapper is-hidden">
+    <table class="scoreboard-table" aria-label="Bảng điểm 4 thí sinh qua 4 vòng thi">
+      <colgroup>
+        <col class="col-round" />
+        <col class="col-player" />
+        <col class="col-player" />
+        <col class="col-player" />
+        <col class="col-player" />
+      </colgroup>
+
+      <thead>
+        <tr class="row-summary">
+          <th scope="col" class="corner-cell">
+            <span class="corner-label">Thí sinh</span>
+            <span class="corner-main">Tổng điểm</span>
+          </th>
+          <th scope="col" class="player-summary-cell" data-player="0">
+            <div class="player-split">
+              <div class="subcell-name">
+                <span class="leader-tag">Dẫn đầu</span>
+                <span class="contestant-name" id="name-0">Thí sinh 1</span>
+              </div>
+              <div class="subcell-total">
+                <span class="total-label">Tổng</span>
+                <span class="total-score" id="total-0">0</span>
+              </div>
+            </div>
+          </th>
+          <th scope="col" class="player-summary-cell" data-player="1">
+            <div class="player-split">
+              <div class="subcell-name">
+                <span class="leader-tag">Dẫn đầu</span>
+                <span class="contestant-name" id="name-1">Thí sinh 2</span>
+              </div>
+              <div class="subcell-total">
+                <span class="total-label">Tổng</span>
+                <span class="total-score" id="total-1">0</span>
+              </div>
+            </div>
+          </th>
+          <th scope="col" class="player-summary-cell" data-player="2">
+            <div class="player-split">
+              <div class="subcell-name">
+                <span class="leader-tag">Dẫn đầu</span>
+                <span class="contestant-name" id="name-2">Thí sinh 3</span>
+              </div>
+              <div class="subcell-total">
+                <span class="total-label">Tổng</span>
+                <span class="total-score" id="total-2">0</span>
+              </div>
+            </div>
+          </th>
+          <th scope="col" class="player-summary-cell" data-player="3">
+            <div class="player-split">
+              <div class="subcell-name">
+                <span class="leader-tag">Dẫn đầu</span>
+                <span class="contestant-name" id="name-3">Thí sinh 4</span>
+              </div>
+              <div class="subcell-total">
+                <span class="total-label">Tổng</span>
+                <span class="total-score" id="total-3">0</span>
+              </div>
+            </div>
+          </th>
+        </tr>
+      </thead>
+
+      <tbody>
+        <tr class="row-round" data-round="khoi_dong">
+          <th scope="row" class="round-name-cell">
+            <span class="round-index">Vòng 1</span>
+            <span class="round-title" id="round-title-khoi_dong">Khởi động</span>
+          </th>
+          <td class="round-score-cell" id="cell-khoi_dong-0">
+            <span class="delta-float" id="delta-khoi_dong-0"></span>
+            <span class="round-score-value" id="score-khoi_dong-0">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-khoi_dong-1">
+            <span class="delta-float" id="delta-khoi_dong-1"></span>
+            <span class="round-score-value" id="score-khoi_dong-1">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-khoi_dong-2">
+            <span class="delta-float" id="delta-khoi_dong-2"></span>
+            <span class="round-score-value" id="score-khoi_dong-2">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-khoi_dong-3">
+            <span class="delta-float" id="delta-khoi_dong-3"></span>
+            <span class="round-score-value" id="score-khoi_dong-3">0</span>
+          </td>
+        </tr>
+
+        <tr class="row-round" data-round="thu_thach">
+          <th scope="row" class="round-name-cell">
+            <span class="round-index">Vòng 2</span>
+            <span class="round-title" id="round-title-thu_thach">Thử thách</span>
+          </th>
+          <td class="round-score-cell" id="cell-thu_thach-0">
+            <span class="delta-float" id="delta-thu_thach-0"></span>
+            <span class="round-score-value" id="score-thu_thach-0">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-thu_thach-1">
+            <span class="delta-float" id="delta-thu_thach-1"></span>
+            <span class="round-score-value" id="score-thu_thach-1">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-thu_thach-2">
+            <span class="delta-float" id="delta-thu_thach-2"></span>
+            <span class="round-score-value" id="score-thu_thach-2">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-thu_thach-3">
+            <span class="delta-float" id="delta-thu_thach-3"></span>
+            <span class="round-score-value" id="score-thu_thach-3">0</span>
+          </td>
+        </tr>
+
+        <tr class="row-round" data-round="dong_hanh">
+          <th scope="row" class="round-name-cell">
+            <span class="round-index">Vòng 3</span>
+            <span class="round-title" id="round-title-dong_hanh">Đồng hành</span>
+          </th>
+          <td class="round-score-cell" id="cell-dong_hanh-0">
+            <span class="delta-float" id="delta-dong_hanh-0"></span>
+            <span class="round-score-value" id="score-dong_hanh-0">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-dong_hanh-1">
+            <span class="delta-float" id="delta-dong_hanh-1"></span>
+            <span class="round-score-value" id="score-dong_hanh-1">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-dong_hanh-2">
+            <span class="delta-float" id="delta-dong_hanh-2"></span>
+            <span class="round-score-value" id="score-dong_hanh-2">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-dong_hanh-3">
+            <span class="delta-float" id="delta-dong_hanh-3"></span>
+            <span class="round-score-value" id="score-dong_hanh-3">0</span>
+          </td>
+        </tr>
+
+        <tr class="row-round" data-round="ve_dich">
+          <th scope="row" class="round-name-cell">
+            <span class="round-index">Vòng 4</span>
+            <span class="round-title" id="round-title-ve_dich">Về đích</span>
+          </th>
+          <td class="round-score-cell" id="cell-ve_dich-0">
+            <span class="delta-float" id="delta-ve_dich-0"></span>
+            <span class="round-score-value" id="score-ve_dich-0">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-ve_dich-1">
+            <span class="delta-float" id="delta-ve_dich-1"></span>
+            <span class="round-score-value" id="score-ve_dich-1">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-ve_dich-2">
+            <span class="delta-float" id="delta-ve_dich-2"></span>
+            <span class="round-score-value" id="score-ve_dich-2">0</span>
+          </td>
+          <td class="round-score-cell" id="cell-ve_dich-3">
+            <span class="delta-float" id="delta-ve_dich-3"></span>
+            <span class="round-score-value" id="score-ve_dich-3">0</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+  <script>
+    // DisableDevTools protection
+    (function () {
+      document.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+      });
+      document.addEventListener('keydown', function (e) {
+        const key = (e.key || '').toUpperCase();
+        if (
+          e.key === 'F12' ||
+          ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) ||
+          ((e.ctrlKey || e.metaKey) && key === 'U')
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+      });
+    })();
+
+    (function () {
+      const ROUNDS = ['khoi_dong', 'thu_thach', 'dong_hanh', 've_dich'];
+      const flashTimers = new Map();
+      const bumpTimers = new Map();
+      let previousTotals = [0, 0, 0, 0];
+      let hasInitialized = false;
+      let currentRoomId = null;
+
+      const stageRoomSubtitle = document.getElementById('stageRoomSubtitle');
+      const stageRoomCode = document.getElementById('stageRoomCode');
+      const disconnectNotice = document.getElementById('disconnectNotice');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+      const roomGate = document.getElementById('roomGate');
+      const gateJoinInput = document.getElementById('gateJoinInput');
+      const gateJoinBtn = document.getElementById('gateJoinBtn');
+      const gateError = document.getElementById('gateError');
+      const boardWrapper = document.getElementById('boardWrapper');
+
+      function isValidRoomId(id) {
+        return typeof id === 'string' && /^\d{6}$/.test(id);
+      }
+
+      fullscreenBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        fullscreenBtn.textContent = document.fullscreenElement
+          ? 'Thoát toàn màn hình'
+          : 'Toàn màn hình';
+      });
+
+      function triggerCellFlash(roundId, playerIndex, delta) {
+        if (!roundId || typeof playerIndex !== 'number' || !delta) return;
+        const cell = document.getElementById(`cell-${roundId}-${playerIndex}`);
+        const deltaEl = document.getElementById(`delta-${roundId}-${playerIndex}`);
+        if (!cell || !deltaEl) return;
+
+        const key = `${roundId}-${playerIndex}`;
+        if (flashTimers.has(key)) {
+          clearTimeout(flashTimers.get(key));
+        }
+
+        cell.classList.remove('flash-positive', 'flash-negative');
+        deltaEl.classList.remove('is-visible', 'is-pos', 'is-neg');
+        void cell.offsetWidth;
+
+        const isPos = delta > 0;
+        cell.classList.add(isPos ? 'flash-positive' : 'flash-negative');
+        deltaEl.textContent = isPos ? `+${delta}` : `${delta}`;
+        deltaEl.classList.add('is-visible', isPos ? 'is-pos' : 'is-neg');
+
+        const timer = setTimeout(() => {
+          cell.classList.remove('flash-positive', 'flash-negative');
+          deltaEl.classList.remove('is-visible');
+        }, 950);
+        flashTimers.set(key, timer);
+      }
+
+      function renderState(payload) {
+        if (!payload || !payload.state) return;
+        if (payload.roomId && payload.roomId !== currentRoomId) return;
+
+        const { contestants, rounds, scores, totals, manualOffsets, activeRound } = payload.state;
+        const event = payload.event;
+
+        const computedTotals = [0, 1, 2, 3].map((idx) =>
+          ROUNDS.reduce((sum, r) => sum + (Number(scores?.[r]?.[idx]) || 0), 0) +
+          (Number(manualOffsets?.[idx]) || 0)
+        );
+        const finalTotals = Array.isArray(totals) && totals.length === 4 ? totals : computedTotals;
+
+        const maxTotal = Math.max(...finalTotals);
+        const hasPositiveLeader = maxTotal > 0;
+
+        for (let i = 0; i < 4; i++) {
+          const nameEl = document.getElementById(`name-${i}`);
+          const totalEl = document.getElementById(`total-${i}`);
+          const headerCell = document.querySelector(`.player-summary-cell[data-player="${i}"]`);
+
+          if (nameEl && contestants?.[i]) {
+            nameEl.textContent = contestants[i].name || `Thí sinh ${i + 1}`;
+          }
+
+          const newTotal = finalTotals[i];
+          if (totalEl) {
+            totalEl.textContent = String(newTotal);
+            if (hasInitialized && previousTotals[i] !== newTotal) {
+              if (bumpTimers.has(i)) clearTimeout(bumpTimers.get(i));
+              totalEl.classList.remove('is-bumping');
+              void totalEl.offsetWidth;
+              totalEl.classList.add('is-bumping');
+              bumpTimers.set(
+                i,
+                setTimeout(() => totalEl.classList.remove('is-bumping'), 260)
+              );
+            }
+          }
+
+          if (headerCell) {
+            const isLeader = hasPositiveLeader && newTotal === maxTotal;
+            headerCell.classList.toggle('is-leader', isLeader);
+          }
+        }
+
+        previousTotals = [...finalTotals];
+
+        if (Array.isArray(rounds)) {
+          for (const roundObj of rounds) {
+            const titleEl = document.getElementById(`round-title-${roundObj.id}`);
+            if (titleEl && roundObj.name) {
+              titleEl.textContent = roundObj.name;
+            }
+          }
+        }
+
+        for (const roundId of ROUNDS) {
+          const rowEl = document.querySelector(`.row-round[data-round="${roundId}"]`);
+          if (rowEl) {
+            rowEl.classList.toggle('is-spotlight', activeRound === roundId);
+          }
+
+          for (let i = 0; i < 4; i++) {
+            const scoreEl = document.getElementById(`score-${roundId}-${i}`);
+            const val = Number(scores?.[roundId]?.[i]) || 0;
+            if (scoreEl) {
+              scoreEl.textContent = String(val);
+              scoreEl.classList.toggle('is-negative', val < 0);
+            }
+          }
+        }
+
+        if (
+          hasInitialized &&
+          event &&
+          (event.type === 'score:add' || event.type === 'score:set') &&
+          event.delta
+        ) {
+          triggerCellFlash(event.roundId, event.playerIndex, event.delta);
+        }
+
+        hasInitialized = true;
+      }
+
+      let ws = null;
+      let reconnectDelay = 1000;
+      let reconnectTimer = null;
+      let pingTimer = null;
+
+      function enterRoom(roomId) {
+        if (!isValidRoomId(roomId)) return;
+        currentRoomId = roomId;
+        hasInitialized = false;
+
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('roomid', roomId);
+        window.history.replaceState(null, '', nextUrl.toString());
+
+        stageRoomCode.textContent = roomId;
+        stageRoomSubtitle.classList.remove('is-hidden');
+        roomGate.classList.add('is-hidden');
+        boardWrapper.classList.remove('is-hidden');
+
+        fetch(`/api/state?roomid=${encodeURIComponent(roomId)}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data) renderState(data);
+          })
+          .catch(() => {});
+
+        connectWebSocket(roomId);
+      }
+
+      function connectWebSocket(roomId) {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (ws) {
+          ws.onclose = null;
+          ws.close();
+          ws = null;
+        }
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/?roomid=${encodeURIComponent(roomId)}`;
+        const socket = new WebSocket(wsUrl);
+        ws = socket;
+
+        socket.addEventListener('open', () => {
+          if (ws !== socket) return;
+          reconnectDelay = 1000;
+          disconnectNotice.classList.remove('is-visible');
+          pingTimer = setInterval(() => {
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ type: 'ping' }));
+            }
+          }, 20000);
+        });
+
+        socket.addEventListener('message', (evt) => {
+          if (ws !== socket) return;
+          try {
+            const payload = JSON.parse(evt.data);
+            if (payload.type === 'state:sync') {
+              renderState(payload);
+            }
+          } catch {
+            // Ignore malformed messages
+          }
+        });
+
+        socket.onclose = () => {
+          if (ws !== socket) return;
+          if (pingTimer) {
+            clearInterval(pingTimer);
+            pingTimer = null;
+          }
+          disconnectNotice.classList.add('is-visible');
+          reconnectTimer = setTimeout(() => {
+            if (currentRoomId === roomId) {
+              connectWebSocket(roomId);
+            }
+          }, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 1.5, 5000);
+        };
+
+        socket.addEventListener('error', () => {
+          socket.close();
+        });
+      }
+
+      function handleGateJoin() {
+        const val = gateJoinInput.value.trim();
+        if (!isValidRoomId(val)) {
+          gateError.textContent = 'Mã phòng phải gồm đúng 6 chữ số.';
+          return;
+        }
+        gateError.textContent = '';
+        enterRoom(val);
+      }
+
+      gateJoinBtn.addEventListener('click', handleGateJoin);
+      gateJoinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleGateJoin();
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const initialRoomId = (params.get('roomid') || '').trim();
+      if (isValidRoomId(initialRoomId)) {
+        enterRoom(initialRoomId);
+      }
+    })();
+  </script>
+</body>
+</html>

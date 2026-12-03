@@ -1,0 +1,6 @@
+{
+  "name": "Bảng Điểm Cuộc Thi",
+  "description": "Hệ thống bảng điểm trực tiếp 4 thí sinh gồm Viewer.html, Controller.html và server.js đồng bộ thời gian thực qua WebSocket.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

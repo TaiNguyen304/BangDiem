@@ -1,0 +1,426 @@
+{
+  "rooms": {
+    "349572": {
+      "state": {
+        "contestants": [
+          {
+            "id": 0,
+            "name": "Thí sinh 1"
+          },
+          {
+            "id": 1,
+            "name": "Thí sinh 2"
+          },
+          {
+            "id": 2,
+            "name": "Thí sinh 3"
+          },
+          {
+            "id": 3,
+            "name": "Thí sinh 4"
+          }
+        ],
+        "rounds": [
+          {
+            "id": "khoi_dong",
+            "name": "Khởi động",
+            "plusButtons": [
+              10,
+              20
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "thu_thach",
+            "name": "Thử thách",
+            "plusButtons": [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "dong_hanh",
+            "name": "Đồng hành",
+            "plusButtons": [
+              20,
+              30
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "ve_dich",
+            "name": "Về đích",
+            "plusButtons": [
+              10,
+              20,
+              30,
+              40,
+              60
+            ],
+            "minusButtons": [
+              -5,
+              -10,
+              -15,
+              -20,
+              -30
+            ]
+          }
+        ],
+        "scores": {
+          "khoi_dong": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "thu_thach": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dong_hanh": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ve_dich": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "manualOffsets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "activeRound": null,
+        "lastUpdate": null
+      },
+      "updatedAt": 1796287242739
+    },
+    "716178": {
+      "state": {
+        "contestants": [
+          {
+            "id": 0,
+            "name": "Thí sinh 1"
+          },
+          {
+            "id": 1,
+            "name": "Thí sinh 2"
+          },
+          {
+            "id": 2,
+            "name": "Thí sinh 3"
+          },
+          {
+            "id": 3,
+            "name": "Thí sinh 4"
+          }
+        ],
+        "rounds": [
+          {
+            "id": "khoi_dong",
+            "name": "Khởi động",
+            "plusButtons": [
+              10,
+              20
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "thu_thach",
+            "name": "Thử thách",
+            "plusButtons": [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "dong_hanh",
+            "name": "Đồng hành",
+            "plusButtons": [
+              20,
+              30
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "ve_dich",
+            "name": "Về đích",
+            "plusButtons": [
+              10,
+              20,
+              30,
+              40,
+              60
+            ],
+            "minusButtons": [
+              -5,
+              -10,
+              -15,
+              -20,
+              -30
+            ]
+          }
+        ],
+        "scores": {
+          "khoi_dong": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "thu_thach": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dong_hanh": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ve_dich": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "manualOffsets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "activeRound": null,
+        "lastUpdate": null
+      },
+      "updatedAt": 1796286518150
+    },
+    "746063": {
+      "state": {
+        "contestants": [
+          {
+            "id": 0,
+            "name": "Thí sinh 1"
+          },
+          {
+            "id": 1,
+            "name": "Thí sinh 2"
+          },
+          {
+            "id": 2,
+            "name": "Thí sinh 3"
+          },
+          {
+            "id": 3,
+            "name": "Thí sinh 4"
+          }
+        ],
+        "rounds": [
+          {
+            "id": "khoi_dong",
+            "name": "Vòng A",
+            "plusButtons": [
+              25
+            ],
+            "minusButtons": [
+              -7
+            ]
+          },
+          {
+            "id": "thu_thach",
+            "name": "Vòng B",
+            "plusButtons": [
+              10
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "dong_hanh",
+            "name": "Vòng C",
+            "plusButtons": [
+              20
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "ve_dich",
+            "name": "Vòng D",
+            "plusButtons": [
+              10
+            ],
+            "minusButtons": []
+          }
+        ],
+        "scores": {
+          "khoi_dong": [
+            25,
+            0,
+            0,
+            0
+          ],
+          "thu_thach": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dong_hanh": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ve_dich": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "manualOffsets": [
+          100,
+          200,
+          -10,
+          50
+        ],
+        "activeRound": null,
+        "lastUpdate": {
+          "roundId": "khoi_dong",
+          "playerIndex": 0,
+          "delta": 25,
+          "timestamp": 1796287438029
+        }
+      },
+      "updatedAt": 1796287438029
+    },
+    "834599": {
+      "state": {
+        "contestants": [
+          {
+            "id": 0,
+            "name": "Thí sinh 1"
+          },
+          {
+            "id": 1,
+            "name": "Thí sinh 2"
+          },
+          {
+            "id": 2,
+            "name": "Thí sinh 3"
+          },
+          {
+            "id": 3,
+            "name": "Thí sinh 4"
+          }
+        ],
+        "rounds": [
+          {
+            "id": "khoi_dong",
+            "name": "Khởi động",
+            "plusButtons": [
+              10,
+              20
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "thu_thach",
+            "name": "Thử thách",
+            "plusButtons": [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "dong_hanh",
+            "name": "Đồng hành",
+            "plusButtons": [
+              20,
+              30
+            ],
+            "minusButtons": []
+          },
+          {
+            "id": "ve_dich",
+            "name": "Về đích",
+            "plusButtons": [
+              10,
+              20,
+              30,
+              40,
+              60
+            ],
+            "minusButtons": [
+              -5,
+              -10,
+              -15,
+              -20,
+              -30
+            ]
+          }
+        ],
+        "scores": {
+          "khoi_dong": [
+            20,
+            0,
+            0,
+            0
+          ],
+          "thu_thach": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dong_hanh": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ve_dich": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "manualOffsets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "activeRound": null,
+        "lastUpdate": null
+      },
+      "updatedAt": 1796286518163
+    }
+  }
+}
