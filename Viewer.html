@@ -35,6 +35,16 @@
       margin: 0;
       padding: 0;
       font-weight: bold !important;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      user-select: none;
+    }
+
+    input,
+    textarea {
+      -webkit-user-select: text;
+      -moz-user-select: text;
+      user-select: text;
     }
 
     html,
@@ -712,17 +722,26 @@
   </main>
 
   <script>
-    // DisableDevTools protection
+    // DisableDevTools & disable text selection protection
     (function () {
       document.addEventListener('contextmenu', function (e) {
         e.preventDefault();
       });
+      document.addEventListener('selectstart', function (e) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        e.preventDefault();
+      });
+      document.addEventListener('dragstart', function (e) {
+        e.preventDefault();
+      });
       document.addEventListener('keydown', function (e) {
         const key = (e.key || '').toUpperCase();
+        const isInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
         if (
           e.key === 'F12' ||
           ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) ||
-          ((e.ctrlKey || e.metaKey) && key === 'U')
+          ((e.ctrlKey || e.metaKey) && key === 'U') ||
+          (!isInput && (e.ctrlKey || e.metaKey) && (key === 'A' || key === 'C'))
         ) {
           e.preventDefault();
           e.stopPropagation();
