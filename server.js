@@ -530,6 +530,34 @@ function handleAction(roomId, msg) {
       break;
     }
 
+    case 'scores:setManual': {
+      const { scores } = msg;
+      if (!scores || typeof scores !== 'object') return;
+      const nextScores = {};
+      for (const rId of ROUND_IDS) {
+        const arr = scores[rId];
+        if (!Array.isArray(arr) || arr.length !== 4) return;
+        const parsed = arr.map((v) =>
+          typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : null
+        );
+        if (parsed.some((v) => v === null)) return;
+        nextScores[rId] = parsed;
+      }
+
+      pushHistory(room);
+      state.scores = nextScores;
+      state.lastUpdate = {
+        roundId: null,
+        playerIndex: null,
+        delta: 0,
+        timestamp: Date.now(),
+      };
+      room.updatedAt = Date.now();
+      persistRooms();
+      broadcastToRoom(roomId, getPublicPayload(roomId, room, { type: 'scores:setManual' }));
+      break;
+    }
+
     case 'rounds:rename': {
       const { names } = msg;
       if (!Array.isArray(names) || names.length !== 4) return;

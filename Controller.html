@@ -686,6 +686,23 @@
       border-color: var(--accent-gold);
     }
 
+    .modal-select {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .modal-select:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
     .modal-btn {
       appearance: none;
       height: 36px;
@@ -946,9 +963,9 @@
 
   <!-- Popup 1: Set điểm thủ công -->
   <div id="manualModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="manualModalTitle">
-    <div class="modal-card">
+    <div class="modal-card is-wide">
       <h2 id="manualModalTitle" class="modal-title">Set điểm thủ công</h2>
-      <p class="modal-desc">Nhập điểm vào ô bên cạnh thí sinh rồi bấm Set (gán tổng), + (cộng vào tổng) hoặc - (trừ khỏi tổng), sau đó bấm Lưu.</p>
+      <p class="modal-desc">Chọn vòng thi và nhập điểm vào ô bên cạnh thí sinh rồi bấm Set (gán điểm vòng), + (cộng vào vòng) hoặc - (trừ khỏi vòng), sau đó bấm Lưu.</p>
       <div id="manualModalBody" class="modal-body"></div>
       <div class="modal-footer">
         <button id="manualCloseBtn" class="modal-btn" type="button">Đóng</button>
@@ -1259,12 +1276,20 @@
       buildControlTable(DEFAULT_ROUNDS);
 
       // ================= POPUP 1: Set điểm thủ công =================
-      let manualDraftTotals = [0, 0, 0, 0];
+      let manualDraftScores = null;
 
       openManualBtn.addEventListener('click', () => {
         if (!latestState) return;
-        const currentTotals = latestState.totals || [0, 0, 0, 0];
-        manualDraftTotals = [...currentTotals];
+        const activeRounds =
+          Array.isArray(latestState.rounds) && latestState.rounds.length === 4
+            ? latestState.rounds
+            : DEFAULT_ROUNDS;
+
+        manualDraftScores = {};
+        for (const r of activeRounds) {
+          manualDraftScores[r.id] = [...(latestState.scores?.[r.id] || [0, 0, 0, 0])];
+        }
+
         manualModalBody.innerHTML = '';
 
         for (let i = 0; i < 4; i++) {
@@ -1278,13 +1303,41 @@
           pName.className = 'modal-player-name';
           pName.textContent = latestState.contestants?.[i]?.name || `Thí sinh ${i + 1}`;
 
-          const pTotal = document.createElement('span');
-          pTotal.className = 'modal-player-total';
-          pTotal.id = `manual-preview-total-${i}`;
-          pTotal.textContent = `Tổng hiện tại: ${manualDraftTotals[i]}`;
+          const pScore = document.createElement('span');
+          pScore.className = 'modal-player-total';
+          pScore.id = `manual-preview-total-${i}`;
 
           info.appendChild(pName);
-          info.appendChild(pTotal);
+          info.appendChild(pScore);
+
+          const roundSelect = document.createElement('select');
+          roundSelect.className = 'modal-select';
+          roundSelect.setAttribute('aria-label', `Chọn vòng cho ${pName.textContent}`);
+          activeRounds.forEach((r, rIdx) => {
+            const opt = document.createElement('option');
+            opt.value = r.id;
+            opt.textContent = `Vòng ${rIdx + 1}`;
+            roundSelect.appendChild(opt);
+          });
+
+          const defaultRoundId =
+            latestState.activeRound && manualDraftScores[latestState.activeRound]
+              ? latestState.activeRound
+              : activeRounds[0].id;
+          roundSelect.value = defaultRoundId;
+
+          const refreshPreview = () => {
+            const selectedId = roundSelect.value;
+            const roundIdx = activeRounds.findIndex((r) => r.id === selectedId);
+            const roundVal = manualDraftScores[selectedId][i];
+            const totalVal =
+              activeRounds.reduce((sum, r) => sum + (manualDraftScores[r.id][i] || 0), 0) +
+              (Number(latestState.manualOffsets?.[i]) || 0);
+            pScore.textContent = `Vòng ${roundIdx + 1}: ${roundVal} · Tổng: ${totalVal}`;
+          };
+
+          refreshPreview();
+          roundSelect.addEventListener('change', refreshPreview);
 
           const input = document.createElement('input');
           input.type = 'number';
@@ -1293,11 +1346,6 @@
           input.placeholder = 'Nhập điểm';
           input.setAttribute('aria-label', `Điểm thủ công cho ${pName.textContent}`);
 
-          const updatePreview = (nextVal) => {
-            manualDraftTotals[i] = nextVal;
-            pTotal.textContent = `Tổng sẽ lưu: ${nextVal}`;
-          };
-
           const setBtn = document.createElement('button');
           setBtn.type = 'button';
           setBtn.className = 'modal-btn';
@@ -1305,7 +1353,8 @@
           setBtn.addEventListener('click', () => {
             const val = Number.parseInt(input.value, 10);
             if (!Number.isFinite(val)) return;
-            updatePreview(val);
+            manualDraftScores[roundSelect.value][i] = val;
+            refreshPreview();
           });
 
           const addBtn = document.createElement('button');
@@ -1315,7 +1364,8 @@
           addBtn.addEventListener('click', () => {
             const val = Number.parseInt(input.value, 10);
             if (!Number.isFinite(val)) return;
-            updatePreview(manualDraftTotals[i] + val);
+            manualDraftScores[roundSelect.value][i] += val;
+            refreshPreview();
           });
 
           const subBtn = document.createElement('button');
@@ -1325,10 +1375,12 @@
           subBtn.addEventListener('click', () => {
             const val = Number.parseInt(input.value, 10);
             if (!Number.isFinite(val)) return;
-            updatePreview(manualDraftTotals[i] - val);
+            manualDraftScores[roundSelect.value][i] -= val;
+            refreshPreview();
           });
 
           row.appendChild(info);
+          row.appendChild(roundSelect);
           row.appendChild(input);
           row.appendChild(setBtn);
           row.appendChild(addBtn);
@@ -1340,14 +1392,18 @@
       });
 
       manualCloseBtn.addEventListener('click', () => {
+        manualDraftScores = null;
         manualModal.classList.add('is-hidden');
       });
 
       manualSaveBtn.addEventListener('click', () => {
-        sendWS({
-          type: 'totals:setManual',
-          totals: manualDraftTotals,
-        });
+        if (manualDraftScores) {
+          sendWS({
+            type: 'scores:setManual',
+            scores: manualDraftScores,
+          });
+        }
+        manualDraftScores = null;
         manualModal.classList.add('is-hidden');
       });
 
