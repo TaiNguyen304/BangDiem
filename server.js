@@ -43,15 +43,18 @@ function createDefaultState() {
       { id: 1, name: 'Thí sinh 2' },
       { id: 2, name: 'Thí sinh 3' },
       { id: 3, name: 'Thí sinh 4' },
+      { id: 4, name: 'Thí sinh 5' },
     ],
+    hasFifthPlayer: false,
+    tieWinnerIndex: null,
     rounds: createDefaultRounds(),
     scores: {
-      khoi_dong: [0, 0, 0, 0],
-      thu_thach: [0, 0, 0, 0],
-      dong_hanh: [0, 0, 0, 0],
-      ve_dich: [0, 0, 0, 0],
+      khoi_dong: [0, 0, 0, 0, 0],
+      thu_thach: [0, 0, 0, 0, 0],
+      dong_hanh: [0, 0, 0, 0, 0],
+      ve_dich: [0, 0, 0, 0, 0],
     },
-    manualOffsets: [0, 0, 0, 0],
+    manualOffsets: [0, 0, 0, 0, 0],
     activeRound: null,
     lastUpdate: null,
   };
@@ -74,14 +77,19 @@ function sanitizeState(rawState) {
   const base = createDefaultState();
   if (!rawState || typeof rawState !== 'object') return base;
 
-  if (Array.isArray(rawState.contestants) && rawState.contestants.length === 4) {
-    base.contestants = rawState.contestants.map((c, idx) => ({
-      id: idx,
-      name:
-        typeof c?.name === 'string' && c.name.trim()
-          ? c.name.trim().slice(0, 40)
-          : `Thí sinh ${idx + 1}`,
-    }));
+  base.hasFifthPlayer = Boolean(rawState.hasFifthPlayer);
+
+  if (Array.isArray(rawState.contestants)) {
+    base.contestants = [0, 1, 2, 3, 4].map((idx) => {
+      const c = rawState.contestants[idx];
+      return {
+        id: idx,
+        name:
+          typeof c?.name === 'string' && c.name.trim()
+            ? c.name.trim().slice(0, 40)
+            : `Thí sinh ${idx + 1}`,
+      };
+    });
   }
 
   if (Array.isArray(rawState.rounds) && rawState.rounds.length === 4) {
@@ -106,18 +114,29 @@ function sanitizeState(rawState) {
   if (rawState.scores && typeof rawState.scores === 'object') {
     for (const roundId of ROUND_IDS) {
       const arr = rawState.scores[roundId];
-      if (Array.isArray(arr) && arr.length === 4) {
-        base.scores[roundId] = arr.map((v) =>
-          typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0
-        );
+      if (Array.isArray(arr)) {
+        base.scores[roundId] = [0, 1, 2, 3, 4].map((idx) => {
+          const v = arr[idx];
+          return typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0;
+        });
       }
     }
   }
 
-  if (Array.isArray(rawState.manualOffsets) && rawState.manualOffsets.length === 4) {
-    base.manualOffsets = rawState.manualOffsets.map((v) =>
-      typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0
-    );
+  if (Array.isArray(rawState.manualOffsets)) {
+    base.manualOffsets = [0, 1, 2, 3, 4].map((idx) => {
+      const v = rawState.manualOffsets[idx];
+      return typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0;
+    });
+  }
+
+  const maxIdx = base.hasFifthPlayer ? 4 : 3;
+  if (
+    Number.isInteger(rawState.tieWinnerIndex) &&
+    rawState.tieWinnerIndex >= 0 &&
+    rawState.tieWinnerIndex <= maxIdx
+  ) {
+    base.tieWinnerIndex = rawState.tieWinnerIndex;
   }
 
   if (typeof rawState.activeRound === 'string' && ALLOWED_ROUND_IDS.has(rawState.activeRound)) {
@@ -209,6 +228,8 @@ function pushHistory(room) {
   room.history.push(
     JSON.stringify({
       contestants: room.state.contestants,
+      hasFifthPlayer: room.state.hasFifthPlayer,
+      tieWinnerIndex: room.state.tieWinnerIndex,
       rounds: room.state.rounds,
       scores: room.state.scores,
       manualOffsets: room.state.manualOffsets,
@@ -221,7 +242,7 @@ function pushHistory(room) {
 }
 
 function computeRoundSums(currentState) {
-  return [0, 1, 2, 3].map((playerIndex) =>
+  return [0, 1, 2, 3, 4].map((playerIndex) =>
     ROUND_IDS.reduce((sum, roundId) => sum + (currentState.scores[roundId][playerIndex] || 0), 0)
   );
 }
@@ -261,6 +282,7 @@ app.post('/api/rooms', (_req, res) => {
     roomId,
     controllerUrl: `/pages/Controller.html?roomid=${roomId}`,
     viewerUrl: `/pages/Viewer.html?roomid=${roomId}`,
+    projectorUrl: `/pages/Projector.html?roomid=${roomId}`,
   });
 });
 
@@ -274,9 +296,13 @@ app.get('/api/state', (req, res) => {
   return res.json(getPublicPayload(roomId, room));
 });
 
-// Explicit routes for Viewer and Controller HTML files (both root and /pages/*)
+// Explicit routes for Viewer, Projector and Controller HTML files (both root and /pages/*)
 app.get(['/Viewer.html', '/viewer.html', '/viewer'], (_req, res) => {
   res.sendFile(path.join(__dirname, 'Viewer.html'));
+});
+
+app.get(['/Projector.html', '/projector.html', '/projector'], (_req, res) => {
+  res.sendFile(path.join(__dirname, 'Projector.html'));
 });
 
 app.get(['/Controller.html', '/controller.html', '/controller'], (_req, res) => {
@@ -385,9 +411,10 @@ app.get('/', (_req, res) => {
     </div>
     <div id="roomResult" style="display:none;">
       <div>Mã phòng hiện tại: <span id="roomCode" class="room-code"></span></div>
-      <div class="links">
+      <div class="links" style="grid-template-columns: repeat(3, 1fr);">
         <a id="ctrlLink" class="link-btn" href="#">Mở Controller</a>
         <a id="viewLink" class="link-btn" href="#">Mở Viewer</a>
+        <a id="projLink" class="link-btn" href="#">Mở Projector</a>
       </div>
     </div>
   </main>
@@ -396,10 +423,12 @@ app.get('/', (_req, res) => {
     const codeEl = document.getElementById('roomCode');
     const ctrlLink = document.getElementById('ctrlLink');
     const viewLink = document.getElementById('viewLink');
+    const projLink = document.getElementById('projLink');
     function showRoom(id) {
       codeEl.textContent = id;
       ctrlLink.href = '/pages/Controller.html?roomid=' + id;
       viewLink.href = '/pages/Viewer.html?roomid=' + id;
+      projLink.href = '/pages/Projector.html?roomid=' + id;
       resultEl.style.display = 'block';
     }
     document.getElementById('createBtn').addEventListener('click', async () => {
@@ -434,6 +463,7 @@ function handleAction(roomId, msg) {
   if (!room) return;
 
   const state = room.state;
+  const maxPlayerIndex = state.hasFifthPlayer ? 4 : 3;
 
   switch (msg.type) {
     case 'score:add': {
@@ -442,7 +472,7 @@ function handleAction(roomId, msg) {
         !ALLOWED_ROUND_IDS.has(roundId) ||
         !Number.isInteger(playerIndex) ||
         playerIndex < 0 ||
-        playerIndex > 3 ||
+        playerIndex > maxPlayerIndex ||
         typeof delta !== 'number' ||
         !Number.isInteger(delta)
       ) {
@@ -455,6 +485,7 @@ function handleAction(roomId, msg) {
 
       pushHistory(room);
       state.scores[roundId][playerIndex] += delta;
+      state.tieWinnerIndex = null;
       state.lastUpdate = {
         roundId,
         playerIndex,
@@ -476,7 +507,7 @@ function handleAction(roomId, msg) {
         !ALLOWED_ROUND_IDS.has(roundId) ||
         !Number.isInteger(playerIndex) ||
         playerIndex < 0 ||
-        playerIndex > 3 ||
+        playerIndex > maxPlayerIndex ||
         typeof value !== 'number' ||
         !Number.isFinite(value)
       ) {
@@ -487,6 +518,7 @@ function handleAction(roomId, msg) {
       if (nextVal === prevVal) return;
       pushHistory(room);
       state.scores[roundId][playerIndex] = nextVal;
+      state.tieWinnerIndex = null;
       state.lastUpdate = {
         roundId,
         playerIndex,
@@ -509,15 +541,23 @@ function handleAction(roomId, msg) {
 
     case 'totals:setManual': {
       const { totals } = msg;
-      if (!Array.isArray(totals) || totals.length !== 4) return;
-      const cleanTotals = totals.map((v) =>
-        typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : null
-      );
-      if (cleanTotals.some((v) => v === null)) return;
+      const expectedLen = state.hasFifthPlayer ? 5 : 4;
+      if (!Array.isArray(totals) || (totals.length !== expectedLen && totals.length !== 5)) return;
+      const cleanTotals = [0, 1, 2, 3, 4].map((idx) => {
+        if (idx >= expectedLen && totals[idx] === undefined) return null;
+        const v = totals[idx];
+        return typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : null;
+      });
+      for (let i = 0; i < expectedLen; i++) {
+        if (cleanTotals[i] === null) return;
+      }
 
       pushHistory(room);
       const roundSums = computeRoundSums(state);
-      state.manualOffsets = cleanTotals.map((target, idx) => target - roundSums[idx]);
+      for (let i = 0; i < expectedLen; i++) {
+        state.manualOffsets[i] = cleanTotals[i] - roundSums[i];
+      }
+      state.tieWinnerIndex = null;
       state.lastUpdate = {
         roundId: null,
         playerIndex: null,
@@ -533,19 +573,23 @@ function handleAction(roomId, msg) {
     case 'scores:setManual': {
       const { scores } = msg;
       if (!scores || typeof scores !== 'object') return;
+      const expectedLen = state.hasFifthPlayer ? 5 : 4;
       const nextScores = {};
       for (const rId of ROUND_IDS) {
         const arr = scores[rId];
-        if (!Array.isArray(arr) || arr.length !== 4) return;
-        const parsed = arr.map((v) =>
-          typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : null
-        );
-        if (parsed.some((v) => v === null)) return;
+        if (!Array.isArray(arr) || (arr.length !== expectedLen && arr.length !== 5)) return;
+        const parsed = [...state.scores[rId]];
+        for (let i = 0; i < expectedLen; i++) {
+          const v = arr[i];
+          if (typeof v !== 'number' || !Number.isFinite(v)) return;
+          parsed[i] = Math.trunc(v);
+        }
         nextScores[rId] = parsed;
       }
 
       pushHistory(room);
       state.scores = nextScores;
+      state.tieWinnerIndex = null;
       state.lastUpdate = {
         roundId: null,
         playerIndex: null,
@@ -555,6 +599,40 @@ function handleAction(roomId, msg) {
       room.updatedAt = Date.now();
       persistRooms();
       broadcastToRoom(roomId, getPublicPayload(roomId, room, { type: 'scores:setManual' }));
+      break;
+    }
+
+    case 'players:setFifth': {
+      const enabled = Boolean(msg.enabled);
+      if (state.hasFifthPlayer === enabled) return;
+      pushHistory(room);
+      state.hasFifthPlayer = enabled;
+      if (!enabled && state.tieWinnerIndex === 4) {
+        state.tieWinnerIndex = null;
+      }
+      room.updatedAt = Date.now();
+      persistRooms();
+      broadcastToRoom(roomId, getPublicPayload(roomId, room, { type: 'players:setFifth', enabled }));
+      break;
+    }
+
+    case 'winner:setTie': {
+      const { playerIndex } = msg;
+      if (
+        playerIndex !== null &&
+        (!Number.isInteger(playerIndex) || playerIndex < 0 || playerIndex > maxPlayerIndex)
+      ) {
+        return;
+      }
+      if (state.tieWinnerIndex === playerIndex) return;
+      pushHistory(room);
+      state.tieWinnerIndex = playerIndex;
+      room.updatedAt = Date.now();
+      persistRooms();
+      broadcastToRoom(
+        roomId,
+        getPublicPayload(roomId, room, { type: 'winner:setTie', playerIndex })
+      );
       break;
     }
 
@@ -596,7 +674,7 @@ function handleAction(roomId, msg) {
 
     case 'contestant:rename': {
       const { playerIndex, name } = msg;
-      if (!Number.isInteger(playerIndex) || playerIndex < 0 || playerIndex > 3) {
+      if (!Number.isInteger(playerIndex) || playerIndex < 0 || playerIndex > 4) {
         return;
       }
       const cleaned =
@@ -639,11 +717,16 @@ function handleAction(roomId, msg) {
       try {
         const prev = JSON.parse(prevRaw);
         state.contestants = prev.contestants;
+        state.hasFifthPlayer = Boolean(prev.hasFifthPlayer);
+        state.tieWinnerIndex =
+          Number.isInteger(prev.tieWinnerIndex) ? prev.tieWinnerIndex : null;
         if (Array.isArray(prev.rounds) && prev.rounds.length === 4) {
           state.rounds = prev.rounds;
         }
         state.scores = prev.scores;
-        state.manualOffsets = Array.isArray(prev.manualOffsets) ? prev.manualOffsets : [0, 0, 0, 0];
+        state.manualOffsets = Array.isArray(prev.manualOffsets)
+          ? prev.manualOffsets
+          : [0, 0, 0, 0, 0];
         state.activeRound = prev.activeRound ?? null;
         state.lastUpdate = {
           roundId: null,
@@ -667,6 +750,7 @@ function handleAction(roomId, msg) {
       if (keepNames) {
         fresh.contestants = state.contestants;
       }
+      fresh.hasFifthPlayer = state.hasFifthPlayer;
       fresh.rounds = state.rounds;
       room.state = fresh;
       room.updatedAt = Date.now();
@@ -746,5 +830,6 @@ wss.on('close', () => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Scoreboard server listening on http://0.0.0.0:${PORT}`);
   console.log(`- Viewer:     http://localhost:${PORT}/Viewer.html?roomid=123456`);
+  console.log(`- Projector:  http://localhost:${PORT}/Projector.html?roomid=123456`);
   console.log(`- Controller: http://localhost:${PORT}/Controller.html?roomid=123456`);
 });

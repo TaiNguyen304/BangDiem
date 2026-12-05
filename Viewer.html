@@ -559,8 +559,8 @@
   </section>
 
   <main id="boardWrapper" class="board-wrapper is-hidden">
-    <table class="scoreboard-table" aria-label="Bảng điểm 4 thí sinh qua 4 vòng thi">
-      <colgroup>
+    <table id="scoreboardTable" class="scoreboard-table" aria-label="Bảng điểm 4 thí sinh qua 4 vòng thi">
+      <colgroup id="viewerColGroup">
         <col class="col-round" />
         <col class="col-player" />
         <col class="col-player" />
@@ -569,7 +569,7 @@
       </colgroup>
 
       <thead>
-        <tr class="row-summary">
+        <tr id="viewerSummaryRow" class="row-summary">
           <th scope="col" class="corner-cell">
             <span class="corner-label">Thí sinh</span>
             <span class="corner-main">Tổng điểm</span>
@@ -754,9 +754,10 @@
       const ROUNDS = ['khoi_dong', 'thu_thach', 'dong_hanh', 've_dich'];
       const flashTimers = new Map();
       const bumpTimers = new Map();
-      let previousTotals = [0, 0, 0, 0];
+      let previousTotals = [0, 0, 0, 0, 0];
       let hasInitialized = false;
       let currentRoomId = null;
+      let lastPlayerCount = 4;
 
       const stageRoomSubtitle = document.getElementById('stageRoomSubtitle');
       const stageRoomCode = document.getElementById('stageRoomCode');
@@ -767,9 +768,72 @@
       const gateJoinBtn = document.getElementById('gateJoinBtn');
       const gateError = document.getElementById('gateError');
       const boardWrapper = document.getElementById('boardWrapper');
+      const scoreboardTable = document.getElementById('scoreboardTable');
+      const viewerColGroup = document.getElementById('viewerColGroup');
+      const viewerSummaryRow = document.getElementById('viewerSummaryRow');
 
       function isValidRoomId(id) {
         return typeof id === 'string' && /^\d{6}$/.test(id);
+      }
+
+      function buildViewerStructure(playerCount) {
+        if (lastPlayerCount === playerCount) return;
+        lastPlayerCount = playerCount;
+
+        if (scoreboardTable) {
+          scoreboardTable.setAttribute(
+            'aria-label',
+            `Bảng điểm ${playerCount} thí sinh qua 4 vòng thi`
+          );
+        }
+
+        if (viewerColGroup) {
+          viewerColGroup.innerHTML = '<col class="col-round" />';
+          for (let i = 0; i < playerCount; i++) {
+            const col = document.createElement('col');
+            col.className = 'col-player';
+            viewerColGroup.appendChild(col);
+          }
+        }
+
+        if (viewerSummaryRow) {
+          viewerSummaryRow.querySelectorAll('.player-summary-cell').forEach((el) => el.remove());
+          for (let i = 0; i < playerCount; i++) {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.className = 'player-summary-cell';
+            th.dataset.player = String(i);
+            th.innerHTML = `
+              <div class="player-split">
+                <div class="subcell-name">
+                  <span class="leader-tag">Dẫn đầu</span>
+                  <span class="contestant-name" id="name-${i}">Thí sinh ${i + 1}</span>
+                </div>
+                <div class="subcell-total">
+                  <span class="total-label">Tổng</span>
+                  <span class="total-score" id="total-${i}">0</span>
+                </div>
+              </div>
+            `;
+            viewerSummaryRow.appendChild(th);
+          }
+        }
+
+        for (const roundId of ROUNDS) {
+          const rowEl = document.querySelector(`.row-round[data-round="${roundId}"]`);
+          if (!rowEl) continue;
+          rowEl.querySelectorAll('.round-score-cell').forEach((el) => el.remove());
+          for (let i = 0; i < playerCount; i++) {
+            const td = document.createElement('td');
+            td.className = 'round-score-cell';
+            td.id = `cell-${roundId}-${i}`;
+            td.innerHTML = `
+              <span class="delta-float" id="delta-${roundId}-${i}"></span>
+              <span class="round-score-value" id="score-${roundId}-${i}">0</span>
+            `;
+            rowEl.appendChild(td);
+          }
+        }
       }
 
       fullscreenBtn.addEventListener('click', () => {
@@ -817,28 +881,51 @@
         if (!payload || !payload.state) return;
         if (payload.roomId && payload.roomId !== currentRoomId) return;
 
-        const { contestants, rounds, scores, totals, manualOffsets, activeRound } = payload.state;
+        const {
+          contestants,
+          hasFifthPlayer,
+          tieWinnerIndex,
+          rounds,
+          scores,
+          totals,
+          manualOffsets,
+          activeRound,
+        } = payload.state;
         const event = payload.event;
+        const playerCount = hasFifthPlayer ? 5 : 4;
 
-        const computedTotals = [0, 1, 2, 3].map((idx) =>
+        buildViewerStructure(playerCount);
+
+        const computedTotals = [0, 1, 2, 3, 4].map((idx) =>
           ROUNDS.reduce((sum, r) => sum + (Number(scores?.[r]?.[idx]) || 0), 0) +
           (Number(manualOffsets?.[idx]) || 0)
         );
-        const finalTotals = Array.isArray(totals) && totals.length === 4 ? totals : computedTotals;
+        const fullTotals =
+          Array.isArray(totals) && totals.length >= playerCount
+            ? [0, 1, 2, 3, 4].map((idx) => (idx < totals.length ? Number(totals[idx]) || 0 : computedTotals[idx]))
+            : computedTotals;
+        const activeTotals = fullTotals.slice(0, playerCount);
 
-        const maxTotal = Math.max(...finalTotals);
+        const maxTotal = Math.max(...activeTotals);
         const hasPositiveLeader = maxTotal > 0;
+        const hasValidTieWinner =
+          hasPositiveLeader &&
+          Number.isInteger(tieWinnerIndex) &&
+          tieWinnerIndex >= 0 &&
+          tieWinnerIndex < playerCount &&
+          activeTotals[tieWinnerIndex] === maxTotal;
 
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < playerCount; i++) {
           const nameEl = document.getElementById(`name-${i}`);
           const totalEl = document.getElementById(`total-${i}`);
           const headerCell = document.querySelector(`.player-summary-cell[data-player="${i}"]`);
+          const leaderTagEl = headerCell ? headerCell.querySelector('.leader-tag') : null;
 
           if (nameEl && contestants?.[i]) {
             nameEl.textContent = contestants[i].name || `Thí sinh ${i + 1}`;
           }
 
-          const newTotal = finalTotals[i];
+          const newTotal = activeTotals[i];
           if (totalEl) {
             totalEl.textContent = String(newTotal);
             if (hasInitialized && previousTotals[i] !== newTotal) {
@@ -854,12 +941,18 @@
           }
 
           if (headerCell) {
-            const isLeader = hasPositiveLeader && newTotal === maxTotal;
+            const isLeader = hasValidTieWinner
+              ? i === tieWinnerIndex
+              : hasPositiveLeader && newTotal === maxTotal;
             headerCell.classList.toggle('is-leader', isLeader);
+            if (leaderTagEl) {
+              leaderTagEl.textContent =
+                hasValidTieWinner && i === tieWinnerIndex ? 'Chiến thắng' : 'Dẫn đầu';
+            }
           }
         }
 
-        previousTotals = [...finalTotals];
+        previousTotals = [...fullTotals];
 
         if (Array.isArray(rounds)) {
           for (const roundObj of rounds) {
@@ -876,7 +969,7 @@
             rowEl.classList.toggle('is-spotlight', activeRound === roundId);
           }
 
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < playerCount; i++) {
             const scoreEl = document.getElementById(`score-${roundId}-${i}`);
             const val = Number(scores?.[roundId]?.[i]) || 0;
             if (scoreEl) {
@@ -890,7 +983,8 @@
           hasInitialized &&
           event &&
           (event.type === 'score:add' || event.type === 'score:set') &&
-          event.delta
+          event.delta &&
+          event.playerIndex < playerCount
         ) {
           triggerCellFlash(event.roundId, event.playerIndex, event.delta);
         }
@@ -907,6 +1001,7 @@
         if (!isValidRoomId(roomId)) return;
         currentRoomId = roomId;
         hasInitialized = false;
+        previousTotals = [0, 0, 0, 0, 0];
 
         const nextUrl = new URL(window.location.href);
         nextUrl.searchParams.set('roomid', roomId);

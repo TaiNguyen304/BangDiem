@@ -736,6 +736,72 @@
       color: #fcd34d;
     }
 
+    .fifth-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 29px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #1e293b;
+      color: var(--text-primary);
+      font-size: 0.74rem;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .fifth-toggle input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      accent-color: var(--accent-gold);
+      cursor: pointer;
+    }
+
+    .tie-candidate-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-cell);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .tie-candidate-btn.is-selected {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: var(--accent-gold);
+      color: #fde68a;
+    }
+
+    .tie-candidate-score {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--accent-gold);
+    }
+
+    .tie-candidate-btn:hover .tie-candidate-score {
+      color: #ffffff;
+    }
+
+    .tie-empty-msg {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      padding: 8px 0;
+    }
+
+    .player-th.is-tie-winner {
+      background: rgba(245, 158, 11, 0.12);
+    }
+
     .modal-footer {
       display: flex;
       align-items: center;
@@ -884,6 +950,15 @@
         Set các nút cộng trừ
       </button>
 
+      <button id="openTieWinnerBtn" class="action-btn is-hidden" type="button">
+        Set thắng thua
+      </button>
+
+      <label id="fifthPlayerWrap" class="fifth-toggle is-hidden">
+        <input id="fifthPlayerCheck" type="checkbox" />
+        <span>Có thí sinh thứ 5</span>
+      </label>
+
       <button id="createRoomBtn" class="action-btn" type="button">
         Tạo phòng mới
       </button>
@@ -935,8 +1010,8 @@
   </section>
 
   <main id="boardMain" class="table-scroll is-hidden">
-    <table class="control-table" aria-label="Bảng điều khiển cộng trừ điểm 4 thí sinh">
-      <colgroup>
+    <table class="control-table" aria-label="Bảng điều khiển cộng trừ điểm thí sinh">
+      <colgroup id="controlColGroup">
         <col class="col-round" />
         <col class="col-player" />
         <col class="col-player" />
@@ -945,9 +1020,9 @@
       </colgroup>
 
       <thead>
-        <tr class="summary-row">
+        <tr id="controlSummaryRow" class="summary-row">
           <th scope="col" class="corner-th">
-            <span class="corner-kicker">4 thí sinh · 4 vòng</span>
+            <span id="cornerKicker" class="corner-kicker">4 thí sinh · 4 vòng</span>
             <span class="corner-heading">Điều khiển</span>
           </th>
           <th scope="col" class="player-th" data-player-col="0"></th>
@@ -1000,6 +1075,19 @@
     </div>
   </div>
 
+  <!-- Popup 4: Set thắng thua (khi đồng dẫn đầu) -->
+  <div id="tieWinnerModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="tieWinnerModalTitle">
+    <div class="modal-card">
+      <h2 id="tieWinnerModalTitle" class="modal-title">Set thắng thua</h2>
+      <p id="tieWinnerDesc" class="modal-desc">Chọn 1 thí sinh thắng trong nhóm đang đồng dẫn đầu, sau đó bấm Lưu.</p>
+      <div id="tieWinnerBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="tieWinnerCloseBtn" class="modal-btn" type="button">Đóng</button>
+        <button id="tieWinnerSaveBtn" class="modal-btn is-save" type="button">Lưu</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // DisableDevTools protection
     (function () {
@@ -1040,6 +1128,9 @@
       const openManualBtn = document.getElementById('openManualBtn');
       const openRoundNamesBtn = document.getElementById('openRoundNamesBtn');
       const openRoundBtnsBtn = document.getElementById('openRoundBtnsBtn');
+      const openTieWinnerBtn = document.getElementById('openTieWinnerBtn');
+      const fifthPlayerWrap = document.getElementById('fifthPlayerWrap');
+      const fifthPlayerCheck = document.getElementById('fifthPlayerCheck');
       const createRoomBtn = document.getElementById('createRoomBtn');
       const copyViewerBtn = document.getElementById('copyViewerBtn');
       const undoBtn = document.getElementById('undoBtn');
@@ -1053,6 +1144,9 @@
       const gateJoinBtn = document.getElementById('gateJoinBtn');
       const gateError = document.getElementById('gateError');
       const boardMain = document.getElementById('boardMain');
+      const controlColGroup = document.getElementById('controlColGroup');
+      const controlSummaryRow = document.getElementById('controlSummaryRow');
+      const cornerKicker = document.getElementById('cornerKicker');
       const controlRows = document.getElementById('controlRows');
 
       // Modals
@@ -1071,9 +1165,15 @@
       const roundBtnsCloseBtn = document.getElementById('roundBtnsCloseBtn');
       const roundBtnsSaveBtn = document.getElementById('roundBtnsSaveBtn');
 
+      const tieWinnerModal = document.getElementById('tieWinnerModal');
+      const tieWinnerDesc = document.getElementById('tieWinnerDesc');
+      const tieWinnerBody = document.getElementById('tieWinnerBody');
+      const tieWinnerCloseBtn = document.getElementById('tieWinnerCloseBtn');
+      const tieWinnerSaveBtn = document.getElementById('tieWinnerSaveBtn');
+
       let currentRoomId = null;
       let latestState = null;
-      let lastRoundSignature = '';
+      let lastStructureSignature = '';
       let ws = null;
       let reconnectDelay = 1000;
       let reconnectTimer = null;
@@ -1100,60 +1200,77 @@
         return 'btn-grid-5';
       }
 
-      // Build static header cells for 4 players
-      for (let i = 0; i < 4; i++) {
-        const th = document.querySelector(`.player-th[data-player-col="${i}"]`);
-        th.innerHTML = `
-          <div class="player-header-split">
-            <div class="name-edit-box">
-              <input
-                id="input-name-${i}"
-                class="name-input"
-                type="text"
-                maxlength="40"
-                value="Thí sinh ${i + 1}"
-                aria-label="Tên thí sinh ${i + 1}"
-                autocomplete="off"
-              />
-            </div>
-            <div class="total-box">
-              <span class="total-caption">Tổng:</span>
-              <span class="total-value" id="ctrl-total-${i}">0</span>
-            </div>
-          </div>
-        `;
+      function buildPlayerHeaders(playerCount) {
+        controlColGroup.innerHTML = '<col class="col-round" />';
+        const existingPlayerThs = controlSummaryRow.querySelectorAll('.player-th');
+        existingPlayerThs.forEach((el) => el.remove());
 
-        const input = th.querySelector(`#input-name-${i}`);
-        let nameTimer = null;
+        cornerKicker.textContent = `${playerCount} thí sinh · 4 vòng`;
 
-        const commitName = () => {
-          sendWS({
-            type: 'contestant:rename',
-            playerIndex: i,
-            name: input.value,
+        for (let i = 0; i < playerCount; i++) {
+          const col = document.createElement('col');
+          col.className = 'col-player';
+          controlColGroup.appendChild(col);
+
+          const th = document.createElement('th');
+          th.scope = 'col';
+          th.className = 'player-th';
+          th.dataset.playerCol = String(i);
+          th.innerHTML = `
+            <div class="player-header-split">
+              <div class="name-edit-box">
+                <input
+                  id="input-name-${i}"
+                  class="name-input"
+                  type="text"
+                  maxlength="40"
+                  value="Thí sinh ${i + 1}"
+                  aria-label="Tên thí sinh ${i + 1}"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="total-box">
+                <span class="total-caption">Tổng:</span>
+                <span class="total-value" id="ctrl-total-${i}">0</span>
+              </div>
+            </div>
+          `;
+
+          const input = th.querySelector(`#input-name-${i}`);
+          let nameTimer = null;
+
+          const commitName = () => {
+            sendWS({
+              type: 'contestant:rename',
+              playerIndex: i,
+              name: input.value,
+            });
+          };
+
+          input.addEventListener('input', () => {
+            if (nameTimer) clearTimeout(nameTimer);
+            nameTimer = setTimeout(commitName, 250);
           });
-        };
 
-        input.addEventListener('input', () => {
-          if (nameTimer) clearTimeout(nameTimer);
-          nameTimer = setTimeout(commitName, 250);
-        });
-
-        input.addEventListener('blur', () => {
-          if (nameTimer) clearTimeout(nameTimer);
-          commitName();
-        });
-
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
+          input.addEventListener('blur', () => {
             if (nameTimer) clearTimeout(nameTimer);
             commitName();
-            input.blur();
-          }
-        });
+          });
+
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              if (nameTimer) clearTimeout(nameTimer);
+              commitName();
+              input.blur();
+            }
+          });
+
+          controlSummaryRow.appendChild(th);
+        }
       }
 
-      function buildControlTable(rounds) {
+      function buildControlTable(rounds, playerCount) {
+        buildPlayerHeaders(playerCount);
         controlRows.innerHTML = '';
         rounds.forEach((round, rIdx) => {
           const tr = document.createElement('tr');
@@ -1187,7 +1304,7 @@
           th.appendChild(spotBtn);
           tr.appendChild(th);
 
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < playerCount; i++) {
             const td = document.createElement('td');
             td.className = 'control-cell';
 
@@ -1272,14 +1389,19 @@
         });
       }
 
-      // Initialize default table skeleton
-      buildControlTable(DEFAULT_ROUNDS);
+      // Initialize default 4-player table skeleton
+      buildControlTable(DEFAULT_ROUNDS, 4);
+
+      fifthPlayerCheck.addEventListener('change', () => {
+        sendWS({ type: 'players:setFifth', enabled: fifthPlayerCheck.checked });
+      });
 
       // ================= POPUP 1: Set điểm thủ công =================
       let manualDraftScores = null;
 
       openManualBtn.addEventListener('click', () => {
         if (!latestState) return;
+        const playerCount = latestState.hasFifthPlayer ? 5 : 4;
         const activeRounds =
           Array.isArray(latestState.rounds) && latestState.rounds.length === 4
             ? latestState.rounds
@@ -1287,12 +1409,14 @@
 
         manualDraftScores = {};
         for (const r of activeRounds) {
-          manualDraftScores[r.id] = [...(latestState.scores?.[r.id] || [0, 0, 0, 0])];
+          manualDraftScores[r.id] = [0, 1, 2, 3, 4].map(
+            (idx) => Number(latestState.scores?.[r.id]?.[idx]) || 0
+          );
         }
 
         manualModalBody.innerHTML = '';
 
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < playerCount; i++) {
           const row = document.createElement('div');
           row.className = 'modal-row';
 
@@ -1670,38 +1794,146 @@
         }).catch(() => {});
       });
 
+      // ================= POPUP 4: Set thắng thua =================
+      let draftTieWinner = null;
+
+      openTieWinnerBtn.addEventListener('click', () => {
+        if (!latestState) return;
+        const playerCount = latestState.hasFifthPlayer ? 5 : 4;
+        const activeRounds =
+          Array.isArray(latestState.rounds) && latestState.rounds.length === 4
+            ? latestState.rounds
+            : DEFAULT_ROUNDS;
+
+        const activeTotals = [];
+        for (let i = 0; i < playerCount; i++) {
+          const sum =
+            activeRounds.reduce((acc, r) => acc + (Number(latestState.scores?.[r.id]?.[i]) || 0), 0) +
+            (Number(latestState.manualOffsets?.[i]) || 0);
+          activeTotals.push(sum);
+        }
+
+        const maxTotal = Math.max(...activeTotals);
+        const tiedIndices = activeTotals
+          .map((t, idx) => (t === maxTotal ? idx : -1))
+          .filter((idx) => idx >= 0);
+
+        tieWinnerBody.innerHTML = '';
+
+        if (maxTotal <= 0 || tiedIndices.length < 2) {
+          draftTieWinner = null;
+          tieWinnerDesc.textContent = 'Chưa có tình huống đồng dẫn đầu để chọn thắng thua.';
+          const msg = document.createElement('p');
+          msg.className = 'tie-empty-msg';
+          msg.textContent =
+            maxTotal <= 0
+              ? 'Cần có ít nhất 2 thí sinh đồng điểm cao nhất lớn hơn 0.'
+              : 'Hiện chỉ có 1 thí sinh dẫn đầu.';
+          tieWinnerBody.appendChild(msg);
+          tieWinnerSaveBtn.classList.add('is-hidden');
+          tieWinnerModal.classList.remove('is-hidden');
+          return;
+        }
+
+        draftTieWinner =
+          Number.isInteger(latestState.tieWinnerIndex) &&
+          tiedIndices.includes(latestState.tieWinnerIndex)
+            ? latestState.tieWinnerIndex
+            : null;
+
+        tieWinnerDesc.textContent =
+          'Bấm vào tên 1 thí sinh đang đồng dẫn đầu để chọn người thắng, sau đó bấm Lưu.';
+        tieWinnerSaveBtn.classList.remove('is-hidden');
+
+        const candidateBtns = [];
+        for (const idx of tiedIndices) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `tie-candidate-btn${draftTieWinner === idx ? ' is-selected' : ''}`;
+          const name = latestState.contestants?.[idx]?.name || `Thí sinh ${idx + 1}`;
+          btn.innerHTML = `
+            <span>${name}</span>
+            <span class="tie-candidate-score">${activeTotals[idx]} điểm</span>
+          `;
+          btn.addEventListener('click', () => {
+            draftTieWinner = idx;
+            candidateBtns.forEach((b, pos) => {
+              b.classList.toggle('is-selected', tiedIndices[pos] === idx);
+            });
+          });
+          candidateBtns.push(btn);
+          tieWinnerBody.appendChild(btn);
+        }
+
+        tieWinnerModal.classList.remove('is-hidden');
+      });
+
+      tieWinnerCloseBtn.addEventListener('click', () => {
+        draftTieWinner = null;
+        tieWinnerModal.classList.add('is-hidden');
+      });
+
+      tieWinnerSaveBtn.addEventListener('click', () => {
+        if (Number.isInteger(draftTieWinner)) {
+          sendWS({
+            type: 'winner:setTie',
+            playerIndex: draftTieWinner,
+          });
+        }
+        draftTieWinner = null;
+        tieWinnerModal.classList.add('is-hidden');
+      });
+
       function renderState(payload) {
         if (!payload || !payload.state) return;
         if (payload.roomId && payload.roomId !== currentRoomId) return;
 
         latestState = payload.state;
-        const { contestants, rounds, scores, totals, activeRound, canUndo } = payload.state;
+        const {
+          contestants,
+          hasFifthPlayer,
+          tieWinnerIndex,
+          rounds,
+          scores,
+          totals,
+          activeRound,
+          canUndo,
+        } = payload.state;
+
+        const playerCount = hasFifthPlayer ? 5 : 4;
+        fifthPlayerCheck.checked = Boolean(hasFifthPlayer);
+
         const activeRounds = Array.isArray(rounds) && rounds.length === 4 ? rounds : DEFAULT_ROUNDS;
 
-        const roundSig = JSON.stringify(
-          activeRounds.map((r) => ({
+        const structureSig = JSON.stringify({
+          playerCount,
+          rounds: activeRounds.map((r) => ({
             id: r.id,
             plusButtons: r.plusButtons,
             minusButtons: r.minusButtons,
-          }))
-        );
-        if (roundSig !== lastRoundSignature) {
-          buildControlTable(activeRounds);
-          lastRoundSignature = roundSig;
+          })),
+        });
+        if (structureSig !== lastStructureSignature) {
+          buildControlTable(activeRounds, playerCount);
+          lastStructureSignature = structureSig;
         }
 
         undoBtn.disabled = !canUndo;
 
-        const computedTotals = [0, 1, 2, 3].map((idx) =>
+        const computedTotals = [0, 1, 2, 3, 4].map((idx) =>
           activeRounds.reduce((sum, r) => sum + (Number(scores?.[r.id]?.[idx]) || 0), 0) +
           (Number(payload.state.manualOffsets?.[idx]) || 0)
         );
-        const finalTotals = Array.isArray(totals) && totals.length === 4 ? totals : computedTotals;
+        const finalTotals = Array.isArray(totals) && totals.length >= playerCount ? totals : computedTotals;
 
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < playerCount; i++) {
+          const th = document.querySelector(`.player-th[data-player-col="${i}"]`);
           const nameInput = document.getElementById(`input-name-${i}`);
           const totalEl = document.getElementById(`ctrl-total-${i}`);
 
+          if (th) {
+            th.classList.toggle('is-tie-winner', tieWinnerIndex === i);
+          }
           if (nameInput && document.activeElement !== nameInput && contestants?.[i]) {
             nameInput.value = contestants[i].name || `Thí sinh ${i + 1}`;
           }
@@ -1726,7 +1958,7 @@
             spotBtn.textContent = isActive ? 'Đang chiếu' : 'Chiếu nổi bật';
           }
 
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < playerCount; i++) {
             const scoreInput = document.getElementById(`ctrl-score-${round.id}-${i}`);
             const val = Number(scores?.[round.id]?.[i]) || 0;
             if (scoreInput) {
@@ -1773,6 +2005,8 @@
         openManualBtn.classList.remove('is-hidden');
         openRoundNamesBtn.classList.remove('is-hidden');
         openRoundBtnsBtn.classList.remove('is-hidden');
+        openTieWinnerBtn.classList.remove('is-hidden');
+        fifthPlayerWrap.classList.remove('is-hidden');
         copyViewerBtn.classList.remove('is-hidden');
         undoBtn.classList.remove('is-hidden');
         resetGroup.classList.remove('is-hidden');
