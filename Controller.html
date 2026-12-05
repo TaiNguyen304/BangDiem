@@ -983,6 +983,10 @@
       <a id="openViewerLink" href="/Viewer.html" target="_blank" rel="noopener noreferrer" class="action-link is-primary is-hidden">
         Mở Viewer
       </a>
+
+      <a id="openProjectorLink" href="/Projector.html" target="_blank" rel="noopener noreferrer" class="action-link is-primary is-hidden">
+        Mở Projector
+      </a>
     </div>
   </header>
 
@@ -1138,6 +1142,7 @@
       const resetBtn = document.getElementById('resetBtn');
       const cancelResetBtn = document.getElementById('cancelResetBtn');
       const openViewerLink = document.getElementById('openViewerLink');
+      const openProjectorLink = document.getElementById('openProjectorLink');
       const roomGate = document.getElementById('roomGate');
       const gateCreateBtn = document.getElementById('gateCreateBtn');
       const gateJoinInput = document.getElementById('gateJoinInput');
@@ -1782,6 +1787,11 @@
         return `${prefix}/Viewer.html?roomid=${roomId}`;
       }
 
+      function getProjectorPath(roomId) {
+        const prefix = window.location.pathname.startsWith('/pages/') ? '/pages' : '';
+        return `${prefix}/Projector.html?roomid=${roomId}`;
+      }
+
       copyViewerBtn.addEventListener('click', () => {
         if (!currentRoomId) return;
         const viewerUrl = `${window.location.origin}${getViewerPath(currentRoomId)}`;
@@ -1997,6 +2007,7 @@
 
         roomCodeBadge.textContent = roomId;
         openViewerLink.href = getViewerPath(roomId);
+        openProjectorLink.href = getProjectorPath(roomId);
 
         roomGate.classList.add('is-hidden');
         boardMain.classList.remove('is-hidden');
@@ -2011,6 +2022,7 @@
         undoBtn.classList.remove('is-hidden');
         resetGroup.classList.remove('is-hidden');
         openViewerLink.classList.remove('is-hidden');
+        openProjectorLink.classList.remove('is-hidden');
 
         cancelResetConfirmation();
 
